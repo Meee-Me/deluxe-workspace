@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-deluxe-app="workspace">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deluxe Workspace</title>
+<meta name="description" content="Deploy a website in one click, or let AI build it. Your Deluxe account, no setup.">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="https://deluxe-main.vercel.app/deluxe-suite.css">
+<style>
+  :root { --bg:#0d0b1a; --card:#17142b; --line:#2b2750; --txt:#ece9ff; --mut:#9d98c8; --a:#8b6cff; }
+  * { box-sizing: border-box }
+  body { margin:0; background:var(--bg); color:var(--txt); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line) }
+  header b { font-size:20px }
+  main { max-width:960px; margin:0 auto; padding:24px 16px 60px; display:grid; gap:20px }
+  section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px }
+  h2 { margin:0 0 12px; font-size:18px }
+  input, textarea { width:100%; background:#0d0b1a; color:var(--txt); border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit }
+  textarea { min-height:220px; font:13px/1.4 ui-monospace, monospace; resize:vertical }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center }
+  button, .btn { background:linear-gradient(135deg,var(--gem-a),var(--gem-b)); color:#fff; border:0; border-radius:999px; padding:9px 16px; font:600 14px inherit; cursor:pointer; text-decoration:none }
+  button.ghost, .btn.ghost { background:none; border:1px solid var(--line); color:var(--txt) }
+  button:disabled { opacity:.5; cursor:wait }
+  .site { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center; padding:10px 0; border-top:1px solid var(--line) }
+  .muted { color:var(--mut); font-size:14px }
+  #msg { min-height:20px; color:#7ee7b0 } #msg.err { color:#ff8a9b }
+</style>
+</head>
+<body>
+<header><b>Deluxe Workspace</b><div id="account"></div></header>
+<main>
+  <section id="gate"><p class="muted">Loading…</p></section>
+
+  <section id="ai" hidden>
+    <h2>✨ Build with AI</h2>
+    <input id="prompt" placeholder="e.g. A landing page for my bakery with a menu and contact form" maxlength="4000">
+    <div class="row"><button id="gen">Generate site</button><span class="muted">Fills the editor below. Review it, then deploy.</span></div>
+  </section>
+
+  <section id="deploy" hidden>
+    <h2>🚀 Deploy a website</h2>
+    <input id="name" placeholder="Site name" maxlength="60">
+    <div class="row" style="margin-top:10px"><textarea id="html" placeholder="Paste your site's HTML here (one file: CSS and JS inline), or choose a file."></textarea></div>
+    <div class="row">
+      <input id="file" type="file" accept=".html,.htm,text/html" style="width:auto">
+      <button id="save">Deploy</button><span id="msg" role="status"></span>
+    </div>
+  </section>
+
+  <section id="sites" hidden>
+    <h2>Your sites</h2>
+    <div id="list" class="muted">No sites yet.</div>
+  </section>
+</main>
+<script src="https://deluxe-main.vercel.app/deluxe.js" data-app="workspace"></script>
+<script src="codec.js"></script>
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var ID = null; // the site being edited
+function say(t, err) { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+Deluxe.button($('account'));
+Deluxe.ready.then(function (user) {
+  $('gate').hidden = !!user;
+  ['ai', 'deploy', 'sites'].forEach(function (id) { $(id).hidden = !user; });
+  if (!user) { $('gate').innerHTML = '<h2>Deploy sites. Build with AI.</h2><p class="muted">Sign in with your Deluxe account to start.</p><button onclick="Deluxe.signIn()">Sign in with Deluxe Main</button>'; return; }
+  refresh();
+});
+
+function refresh() {
+  Deluxe.data.list({ prefix: 'site/', order: 'desc' }).then(function (items) {
+    $('list').innerHTML = items.length ? '' : 'No sites yet.';
+    items.forEach(function (it) {
+      var d = document.createElement('div'); d.className = 'site';
+      d.innerHTML = '<b>' + esc(it.value.name) + '</b><span class="row" style="margin:0"></span>';
+      var r = d.lastChild;
+      [['Open', function () { link(it).then(function (u) { open(u, '_blank', 'noopener'); }); }],
+       ['Copy link', function (b) { link(it).then(function (u) { navigator.clipboard.writeText(u); b.textContent = 'Copied'; }); }],
+       ['Edit', function () { ID = it.key; $('name').value = it.value.name; $('html').value = it.value.html; scrollTo(0, 0); }],
+       ['Delete', function () { if (confirm('Delete ' + it.value.name + '? Links you shared stay alive.')) Deluxe.data.remove(it.key).then(refresh); }]
+      ].forEach(function (a, i) {
+        var b = document.createElement('button'); b.className = i ? 'ghost' : ''; b.textContent = a[0];
+        b.onclick = function () { a[1](b); }; r.appendChild(b);
+      });
+      $('list').appendChild(d);
+    });
+  }, function (e) { $('list').textContent = e.message || 'Could not load your sites.'; });
+}
+// shortcut: the link carries the whole site (single HTML file, a few hundred KB at most); upgrade to server storage for bigger sites or editable-in-place links.
+function link(it) { return encodeSite(it.value.html).then(function (s) { return location.origin + '/view.html#' + s; }); }
+
+$('file').onchange = function () {
+  var f = this.files[0]; if (!f) return;
+  f.text().then(function (t) { $('html').value = t; if (!$('name').value) $('name').value = f.name.replace(/\.html?$/i, ''); });
+};
+$('save').onclick = function () {
+  var html = $('html').value.trim(), name = $('name').value.trim() || 'Untitled site';
+  if (!html) return say('Add some HTML first.', true);
+  if (html.length > 500000) return say('One file up to 500 KB, please.', true);
+  var key = ID || 'site/' + Date.now().toString(36);
+  Deluxe.data.put(key, { name: name, html: html }).then(function () {
+    ID = null; $('html').value = ''; $('name').value = ''; say('Deployed. Copy its link below.'); refresh();
+  }, function (e) { say(e.message || 'Could not save.', true); });
+};
+$('gen').onclick = function () {
+  var b = $('gen'); b.disabled = true; b.textContent = 'Building…'; say('');
+  fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: JSON.stringify({ prompt: $('prompt').value }) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (d.error) throw new Error(d.error); $('html').value = d.html; if (!$('name').value) $('name').value = $('prompt').value.slice(0, 40); say('Generated. Review it, then Deploy.'); })
+    .catch(function (e) { say(e.message, true); })
+    .then(function () { b.disabled = false; b.textContent = 'Generate site'; });
+};
+</script>
+</body>
+</html>
