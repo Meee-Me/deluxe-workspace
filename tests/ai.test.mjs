@@ -21,7 +21,10 @@ assert.equal((await call({ mode: 'site', prompt: 'a cafe' })).body.html, '<!doct
 assert.equal((await call({ mode: 'edit', prompt: 'make it blue', html: '' })).status, 400);
 assert.ok((await call({ mode: 'edit', prompt: 'blue', html: '<p>a</p>' })).body.html);
 assert.match(seen.at(-1).body.messages[1].content, /Current page:\n<p>a<\/p>/);
+assert.equal((await call({ mode: 'image', prompt: 'gem' })).status, 503, 'no image provider, no image');
+process.env.AI_IMAGE_URL = 'https://img.test/v1';
 assert.equal((await call({ mode: 'image', prompt: 'gem' })).body.image, 'data:image/png;base64,AAA');
+assert.ok(seen.some((c) => c.url === 'https://api.groq.com/openai/v1/chat/completions'), 'chat goes to Groq');
 signedIn = false;
 const n = seen.length;
 assert.equal((await call({ mode: 'chat', messages: [{ role: 'user', content: 'hi' }] })).status, 401);

@@ -1,8 +1,9 @@
 // Deluxe AI: the one AI behind Deluxe Workspace. Modes: chat, site (prompt -> page), edit (page + instruction -> page), image.
 // Signed-in Deluxe accounts only (their key is checked with Deluxe Main), so strangers cannot spend the AI key.
-// Env: AI_KEY (required); AI_URL (OpenAI-compatible base, default unorouter); AI_MODEL, AI_IMAGE_MODEL.
+// Runs on Groq. Env: AI_KEY (a Groq key, required); AI_MODEL (default llama-3.3-70b-versatile); AI_URL (any OpenAI-compatible base).
+// Groq makes no images: set AI_IMAGE_URL (+ AI_IMAGE_KEY, AI_IMAGE_MODEL) to an image provider to turn Make an image on.
 const MAIN = 'https://deluxe-main.vercel.app';
-const BASE = () => (process.env.AI_URL || 'https://api.unorouter.com/v1').replace(/\/+$/, '');
+const BASE = () => (process.env.AI_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const PAGE = 'Reply with ONE complete self-contained HTML document (inline CSS and JS, no external files, no markdown fences, no explanation). Make it modern, responsive and good-looking.';
 const SYSTEM = {
   chat: 'You are Deluxe AI, the assistant built into Deluxe Workspace, part of the Deluxe suite (Deluxe Drive, Docs, Mail, Meet, Convert, Translate and more). Help people build and deploy websites, fix their code, and write things. Be brief and practical. Never say which company or model you run on.',
@@ -13,10 +14,10 @@ const SYSTEM = {
 const clip = (s, n) => String(s || '').slice(0, n);
 const stripFences = (t) => String(t || '').replace(/^\s*```(?:html)?\s*/i, '').replace(/\s*```\s*$/, '');
 
-async function ai(path, body) {
-  const r = await fetch(BASE() + path, {
+async function ai(path, body, base = BASE(), key = process.env.AI_KEY) {
+  const r = await fetch(base + path, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.AI_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }).catch(() => null);
   return r && r.ok ? r.json().catch(() => null) : null;
@@ -31,11 +32,13 @@ export default async function handler(req, res) {
   const b = req.body || {};
   const mode = ['chat', 'site', 'edit', 'image'].includes(b.mode) ? b.mode : 'site';
   const prompt = clip(b.prompt, 4000).trim();
-  const model = process.env.AI_MODEL || 'claude-haiku-5-5:free';
+  const model = process.env.AI_MODEL || 'llama-3.3-70b-versatile';
 
   if (mode === 'image') {
     if (!prompt) return res.status(400).json({ error: 'Describe the image.' });
-    const d = await ai('/images/generations', { model: process.env.AI_IMAGE_MODEL || 'agnes-image-2.5-flash:free', prompt, n: 1 });
+    const base = (process.env.AI_IMAGE_URL || '').replace(/\/+$/, '');
+    if (!base) return res.status(503).json({ error: 'Images are not set up yet: Groq makes text only. Set AI_IMAGE_URL to an image provider.' });
+    const d = await ai('/images/generations', { model: process.env.AI_IMAGE_MODEL, prompt, n: 1 }, base, process.env.AI_IMAGE_KEY || process.env.AI_KEY);
     const img = d && d.data && d.data[0];
     const image = img && (img.url || (img.b64_json && 'data:image/png;base64,' + img.b64_json));
     return image ? res.status(200).json({ image }) : res.status(502).json({ error: 'Deluxe AI could not make that image. Try again.' });
