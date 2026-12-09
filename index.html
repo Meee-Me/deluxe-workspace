@@ -38,8 +38,15 @@
     <div class="row"><button id="gen">Generate site</button><span class="muted">Fills the editor below. Review it, then deploy.</span></div>
   </section>
 
+  <section id="projects" hidden>
+    <h2>📦 Projects <span class="muted">(push to GitHub, get a live URL)</span></h2>
+    <div class="row" style="margin-top:0"><input id="pname" placeholder="project-name" maxlength="30" style="width:220px"><input id="pbranch" placeholder="production branch (main)" maxlength="60" style="width:240px"><button id="pcreate">Create project</button><span id="pmsg" class="muted" role="status"></span></div>
+    <div id="setup" hidden></div>
+    <div id="plist" class="muted">No projects yet.</div>
+  </section>
+
   <section id="deploy" hidden>
-    <h2>🚀 Deploy a website</h2>
+    <h2>🚀 Quick share (one HTML file)</h2>
     <input id="name" placeholder="Site name" maxlength="60">
     <div class="row" style="margin-top:10px"><textarea id="html" placeholder="Paste your site's HTML here (one file: CSS and JS inline), or choose a file."></textarea></div>
     <div class="row">
@@ -64,9 +71,9 @@ function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return '&#'
 Deluxe.button($('account'));
 Deluxe.ready.then(function (user) {
   $('gate').hidden = !!user;
-  ['ai', 'deploy', 'sites'].forEach(function (id) { $(id).hidden = !user; });
+  ['ai', 'projects', 'deploy', 'sites'].forEach(function (id) { $(id).hidden = !user; });
   if (!user) { $('gate').innerHTML = '<h2>Deploy sites. Build with AI.</h2><p class="muted">Sign in with your Deluxe account to start.</p><button onclick="Deluxe.signIn()">Sign in with Deluxe Main</button>'; return; }
-  refresh();
+  refresh(); projects();
 });
 
 function refresh() {
@@ -111,6 +118,55 @@ $('gen').onclick = function () {
     .then(function (d) { if (d.error) throw new Error(d.error); $('html').value = d.html; if (!$('name').value) $('name').value = $('prompt').value.slice(0, 40); say('Generated. Review it, then Deploy.'); })
     .catch(function (e) { say(e.message, true); })
     .then(function () { b.disabled = false; b.textContent = 'Generate site'; });
+};
+
+/* ---- Projects: GitHub push -> build (GitHub Actions) -> deploy -> live URL ---- */
+// The hosting Worker (wrangler.jsonc). Also set it in vercel.json so the dashboard can reach it.
+var WORKER = 'https://deluxe-workspace.deluxelordd.workers.dev';
+function papi(method, path, body) {
+  return fetch('/platform' + path, { method: method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: body && JSON.stringify(body) })
+    .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Failed'); return d; }); });
+}
+function workflow(token) {
+  return 'name: Deploy to Deluxe Workspace\non: [push]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n' +
+    '      - run: if [ -f package.json ]; then (npm ci || npm install) && npm run build --if-present; fi\n' +
+    '      - run: curl -fsSL ' + location.origin + '/deploy.mjs -o "$RUNNER_TEMP/deploy.mjs" && node "$RUNNER_TEMP/deploy.mjs"\n        env:\n          DEPLOY_URL: ' + WORKER + '\n          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n';
+}
+function showSetup(name, token) {
+  $('setup').hidden = false;
+  $('setup').innerHTML = '<p><b>' + esc(name) + '</b> is ready. Shown once:</p><p>1. In your GitHub repo add a secret <code>DEPLOY_TOKEN</code> = <code>' + esc(token) + '</code></p><p>2. Add <code>.github/workflows/deploy.yml</code>:</p><textarea readonly style="min-height:200px">' + esc(workflow()) + '</textarea><p class="muted">Every push builds and deploys; the production branch goes live, other branches get a preview URL.</p>';
+}
+function projects() {
+  papi('GET', '/api/projects').then(function (d) {
+    $('plist').innerHTML = d.projects.length ? '' : 'No projects yet.';
+    d.projects.forEach(function (p) {
+      var box = document.createElement('div'); box.className = 'site'; box.style.display = 'block';
+      box.innerHTML = '<div class="row" style="margin:0;justify-content:space-between"><b>' + esc(p.name) + '</b><span class="row" style="margin:0"><a class="btn ghost" target="_blank" rel="noopener" href="' + esc(p.url) + '">Open</a></span></div><div class="deps muted"></div>';
+      var r = box.querySelector('.row .row');
+      [['New token', function () { papi('POST', '/api/projects/' + p.name + '/token').then(function (t) { showSetup(p.name, t.token); }); }],
+       ['Delete', function () { if (confirm('Delete ' + p.name + ' and all its deployments?')) papi('DELETE', '/api/projects/' + p.name).then(projects); }]
+      ].forEach(function (a) { var b = document.createElement('button'); b.className = 'ghost'; b.textContent = a[0]; b.onclick = a[1]; r.appendChild(b); });
+      $('plist').appendChild(box);
+      papi('GET', '/api/projects/' + p.name + '/deployments').then(function (x) {
+        var el = box.querySelector('.deps');
+        el.innerHTML = x.deployments.length ? '' : 'No deployments yet. Push to GitHub.';
+        x.deployments.forEach(function (dep) {
+          var line = document.createElement('div'); line.className = 'row';
+          line.innerHTML = '<span>' + (dep.production ? '🟢 Production' : '⚪') + ' · ' + esc(dep.branch) + ' · ' + esc(dep.sha.slice(0, 7)) + ' · ' + esc(dep.status) + ' · ' + new Date(dep.created_at).toLocaleString() + '</span>';
+          if (dep.status === 'ready') {
+            var o = document.createElement('a'); o.className = 'btn ghost'; o.target = '_blank'; o.rel = 'noopener'; o.href = dep.url; o.textContent = 'Preview'; line.appendChild(o);
+            if (!dep.production) { var b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Make production (rollback)'; b.onclick = function () { papi('POST', '/api/projects/' + p.name + '/promote', { deployment: dep.id }).then(projects); }; line.appendChild(b); }
+          }
+          el.appendChild(line);
+        });
+      });
+    });
+  }).catch(function (e) { $('plist').textContent = e.message; });
+}
+$('pcreate').onclick = function () {
+  papi('POST', '/api/projects', { name: $('pname').value.trim().toLowerCase(), branch: $('pbranch').value.trim() || 'main' })
+    .then(function (d) { $('pmsg').textContent = ''; $('pname').value = ''; showSetup(d.name, d.token); projects(); })
+    .catch(function (e) { $('pmsg').textContent = e.message; });
 };
 </script>
 </body>

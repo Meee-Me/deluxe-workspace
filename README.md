@@ -1,11 +1,29 @@
 # Deluxe Workspace
 
-A small Vercel-style place inside the Deluxe suite: deploy a website, share its link, or have AI build it.
+A small Vercel-style platform inside the Deluxe suite: push to GitHub, get a live URL; or paste a page / let AI build it.
 
-- **Deploy**: paste or upload one HTML file (CSS/JS inline). It is saved to your Deluxe account.
-- **Share link**: `/view.html#<site>`. The link carries the whole site (gzip + base64url), so anyone can open it; it runs in a sandboxed frame.
-- **Build with AI**: `api/ai.js` writes a page from a prompt. Signed-in Deluxe accounts only.
+## How it works (see Vercel_Like_Platform_Spec.pdf)
 
-Deploy this repo on Vercel (no build). Set `AI_KEY` (and optionally `AI_URL`, `AI_MODEL`) for the AI.
-Its address must be listed in Deluxe Main's `worker/apps.js` (`workspace`): currently `https://deluxe-workspace.vercel.app`.
-Test: `node tests/codec.test.mjs`.
+```
+git push -> GitHub Actions builds (GitHub's isolated runner) -> deploy.mjs uploads files by hash
+         -> worker/platform.js: deployment (immutable) -> alias (hostname -> deployment) -> served from R2
+```
+
+- **Projects, deployments, aliases, rollback**: `worker/platform.js` (Durable Object SQLite + R2). Production branch -> `<project>.<ROOT_DOMAIN>`;
+  every deployment -> `<project>--<id>.…`; every branch -> `<project>--git-<branch>.…`. Rollback = repoint the production alias.
+- **Builds run on GitHub, not here**, so no untrusted code ever runs on this server (the spec's biggest risk). Deviation from the spec: no GitHub App/webhook/queue/builder.
+- **Dashboard**: `index.html` (sign in with Deluxe Main): create a project, copy the token + workflow, see deployments, roll back.
+- **Quick share** (one HTML file, link carries the site) and **Build with AI** (`api/ai.js`) are the first version and still there.
+
+## Deploy it
+
+1. Hosting Worker: `npx wrangler r2 bucket create deluxe-workspace-files`, set `ROOT_DOMAIN` in `wrangler.jsonc` (a domain of its own, with a wildcard DNS record and a Workers route `*.<domain>/*`), `npx wrangler deploy`.
+2. Dashboard: import this repo on Vercel (no build). Put the Worker's address in `vercel.json` (rewrite) and `WORKER` in `index.html`. Set `AI_KEY` for the AI.
+3. The Vercel address must be in Deluxe Main's `worker/apps.js` (`workspace`).
+
+## Not built yet
+
+Env vars, custom domains/TLS, serverless functions, redirects/headers config, password-protected previews, team roles, per-team rate limits (only: 20 projects/user, 2000 files, 25 MB/file, 200 MB/deployment).
+Serving goes through one Durable Object with no CDN cache.
+
+Test: `npm test`.
