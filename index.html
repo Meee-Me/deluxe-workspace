@@ -33,9 +33,17 @@
   <section id="gate"><p class="muted">Loading…</p></section>
 
   <section id="ai" hidden>
-    <h2>✨ Build with AI</h2>
-    <input id="prompt" placeholder="e.g. A landing page for my bakery with a menu and contact form" maxlength="4000">
-    <div class="row"><button id="gen">Generate site</button><span class="muted">Fills the editor below. Review it, then deploy.</span></div>
+    <h2>✨ Deluxe AI</h2>
+    <div id="chat" style="max-height:320px;overflow:auto;display:grid;gap:8px;margin-bottom:10px"></div>
+    <input id="prompt" placeholder="Ask anything, or describe a site / image to make" maxlength="4000">
+    <div class="row">
+      <button id="send">Chat</button>
+      <button id="gen" class="ghost">Make a site</button>
+      <button id="edit" class="ghost">Change my site in the editor</button>
+      <button id="img" class="ghost">Make an image</button>
+      <button id="clear" class="ghost">Clear chat</button>
+    </div>
+    <div id="out" style="margin-top:10px"></div>
   </section>
 
   <section id="projects" hidden>
@@ -73,7 +81,7 @@ Deluxe.ready.then(function (user) {
   $('gate').hidden = !!user;
   ['ai', 'projects', 'deploy', 'sites'].forEach(function (id) { $(id).hidden = !user; });
   if (!user) { $('gate').innerHTML = '<h2>Deploy sites. Build with AI.</h2><p class="muted">Sign in with your Deluxe account to start.</p><button onclick="Deluxe.signIn()">Sign in with Deluxe Main</button>'; return; }
-  refresh(); projects();
+  refresh(); projects(); loadChat();
 });
 
 function refresh() {
@@ -111,13 +119,43 @@ $('save').onclick = function () {
     ID = null; $('html').value = ''; $('name').value = ''; say('Deployed. Copy its link below.'); refresh();
   }, function (e) { say(e.message || 'Could not save.', true); });
 };
-$('gen').onclick = function () {
-  var b = $('gen'); b.disabled = true; b.textContent = 'Building…'; say('');
-  fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: JSON.stringify({ prompt: $('prompt').value }) })
-    .then(function (r) { return r.json(); })
-    .then(function (d) { if (d.error) throw new Error(d.error); $('html').value = d.html; if (!$('name').value) $('name').value = $('prompt').value.slice(0, 40); say('Generated. Review it, then Deploy.'); })
-    .catch(function (e) { say(e.message, true); })
-    .then(function () { b.disabled = false; b.textContent = 'Generate site'; });
+/* ---- Deluxe AI ---- */
+var CHAT = []; // [{role, content}], kept in the account as chat/main
+function ask(body) {
+  return fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json(); }).then(function (d) { if (d.error) throw new Error(d.error); return d; });
+}
+function busy(btn, label, work) {
+  var old = btn.textContent; btn.disabled = true; btn.textContent = label; say('');
+  return work.catch(function (e) { say(e.message, true); }).then(function () { btn.disabled = false; btn.textContent = old; });
+}
+function drawChat() {
+  $('chat').innerHTML = '';
+  CHAT.forEach(function (m) {
+    var d = document.createElement('div');
+    d.style.cssText = 'padding:8px 12px;border-radius:12px;white-space:pre-wrap;max-width:90%;' + (m.role === 'user' ? 'background:#2b2750;justify-self:end' : 'background:#0d0b1a;border:1px solid var(--line)');
+    d.textContent = m.content; $('chat').appendChild(d);
+  });
+  $('chat').scrollTop = 1e9;
+}
+function loadChat() { Deluxe.data.get('chat/main').then(function (v) { CHAT = (v && v.messages) || []; drawChat(); }, function () {}); }
+function saveChat() { CHAT = CHAT.slice(-40); drawChat(); Deluxe.data.put('chat/main', { messages: CHAT }); }
+$('send').onclick = function () {
+  var t = $('prompt').value.trim(); if (!t) return;
+  CHAT.push({ role: 'user', content: t }); $('prompt').value = ''; saveChat();
+  busy($('send'), 'Thinking…', ask({ mode: 'chat', messages: CHAT }).then(function (d) { CHAT.push({ role: 'assistant', content: d.reply }); saveChat(); }));
+};
+$('prompt').onkeydown = function (e) { if (e.key === 'Enter') $('send').click(); };
+$('clear').onclick = function () { CHAT = []; saveChat(); };
+function intoEditor(d, prompt) { $('html').value = d.html; if (!$('name').value) $('name').value = prompt.slice(0, 40); say('Done. Review it in the editor, then Deploy.'); $('deploy').scrollIntoView(); }
+$('gen').onclick = function () { var p = $('prompt').value; busy($('gen'), 'Building…', ask({ mode: 'site', prompt: p }).then(function (d) { intoEditor(d, p); })); };
+$('edit').onclick = function () { var p = $('prompt').value; busy($('edit'), 'Changing…', ask({ mode: 'edit', prompt: p, html: $('html').value }).then(function (d) { intoEditor(d, p); })); };
+$('img').onclick = function () {
+  busy($('img'), 'Drawing…', ask({ mode: 'image', prompt: $('prompt').value }).then(function (d) {
+    var i = new Image(); i.src = d.image; i.style.cssText = 'max-width:100%;border-radius:12px'; i.alt = $('prompt').value;
+    var a = document.createElement('a'); a.href = d.image; a.target = '_blank'; a.rel = 'noopener'; a.download = 'deluxe-ai.png'; a.textContent = 'Open / download'; a.className = 'btn ghost';
+    $('out').replaceChildren(i, document.createElement('br'), a);
+  }));
 };
 
 /* ---- Projects: GitHub push -> build (GitHub Actions) -> deploy -> live URL ---- */

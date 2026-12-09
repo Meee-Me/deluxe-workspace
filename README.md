@@ -13,6 +13,7 @@ git push -> GitHub Actions builds (GitHub's isolated runner) -> deploy.mjs uploa
   every deployment -> `<project>--<id>.…`; every branch -> `<project>--git-<branch>.…`. Rollback = repoint the production alias.
 - **Builds run on GitHub, not here**, so no untrusted code ever runs on this server (the spec's biggest risk). Deviation from the spec: no GitHub App/webhook/queue/builder.
 - **Dashboard**: `index.html` (sign in with Deluxe Main): create a project, copy the token + workflow, see deployments, roll back.
+- **Deluxe AI** (`api/ai.js`): chat (history saved in your account), make a site, change the site in the editor, make an image. Branded as Deluxe AI; runs on any OpenAI-compatible gateway (`AI_URL`, `AI_MODEL`, `AI_IMAGE_MODEL`). Signed-in accounts only.
 - **Quick share** (one HTML file, link carries the site) and **Build with AI** (`api/ai.js`) are the first version and still there.
 
 ## Deploy it
