@@ -28,7 +28,7 @@ git push -> GitHub Actions builds (GitHub's isolated runner) -> deploy.mjs uploa
 |---|---|---|
 | Deploy from Git, every push | yes | yes (GitHub Actions builds, `deploy.mjs` uploads) |
 | Preview URL per branch and per deployment | yes | yes |
-| Production alias, instant rollback | yes | yes ("Make live") |
+| Production alias, instant rollback | yes | yes ("Promote") |
 | Build logs | yes | yes (Log button; sent from the Actions build) |
 | Redirects, SPA routing | `vercel.json` | `_redirects` file (301/302/307/308, `:splat`, 200 rewrites) |
 | Clean URLs (`/about` -> `about.html`), custom 404 | yes | yes |
