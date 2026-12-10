@@ -1,7 +1,9 @@
 // Deluxe AI: the one AI behind Deluxe Workspace. Modes: chat, site (prompt -> page), edit (page + instruction -> page), image.
 // Signed-in Deluxe accounts only (their key is checked with Deluxe Main), so strangers cannot spend the AI key.
-// Runs on Groq. Env: AI_KEY (a Groq key, required); AI_MODEL (default llama-3.3-70b-versatile); AI_URL (any OpenAI-compatible base).
+// Runs on any OpenAI-compatible API (Groq by default, or Max AI: AI_URL=https://learning-ai-lilac.vercel.app/api/v1).
+// Env: AI_KEY (required); AI_URL; AI_MODEL (chat); AI_SITE_MODEL (make/change a site; defaults to AI_MODEL).
 // Groq makes no images: set AI_IMAGE_URL (+ AI_IMAGE_KEY, AI_IMAGE_MODEL) to an image provider to turn Make an image on.
+export const config = { maxDuration: 60 }; // a whole page can take longer than Vercel's 10 s default
 const MAIN = 'https://deluxe-main.vercel.app';
 const BASE = () => (process.env.AI_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const PAGE = 'Reply with ONE complete self-contained HTML document (inline CSS and JS, no external files, no markdown fences, no explanation). Make it modern, responsive and good-looking.';
@@ -32,7 +34,7 @@ export default async function handler(req, res) {
   const b = req.body || {};
   const mode = ['chat', 'site', 'edit', 'image'].includes(b.mode) ? b.mode : 'site';
   const prompt = clip(b.prompt, 4000).trim();
-  const model = process.env.AI_MODEL || 'llama-3.3-70b-versatile';
+  const model = (mode === 'chat' ? '' : process.env.AI_SITE_MODEL) || process.env.AI_MODEL || 'llama-3.3-70b-versatile';
 
   if (mode === 'image') {
     if (!prompt) return res.status(400).json({ error: 'Describe the image.' });

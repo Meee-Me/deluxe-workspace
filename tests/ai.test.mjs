@@ -25,6 +25,11 @@ assert.equal((await call({ mode: 'image', prompt: 'gem' })).status, 503, 'no ima
 process.env.AI_IMAGE_URL = 'https://img.test/v1';
 assert.equal((await call({ mode: 'image', prompt: 'gem' })).body.image, 'data:image/png;base64,AAA');
 assert.ok(seen.some((c) => c.url === 'https://api.groq.com/openai/v1/chat/completions'), 'chat goes to Groq');
+process.env.AI_MODEL = 'chat-m'; process.env.AI_SITE_MODEL = 'code-m';
+await call({ mode: 'chat', messages: [{ role: 'user', content: 'hi' }] });
+assert.equal(seen.at(-1).body.model, 'chat-m');
+await call({ mode: 'site', prompt: 'x' });
+assert.equal(seen.at(-1).body.model, 'code-m');
 signedIn = false;
 const n = seen.length;
 assert.equal((await call({ mode: 'chat', messages: [{ role: 'user', content: 'hi' }] })).status, 401);
