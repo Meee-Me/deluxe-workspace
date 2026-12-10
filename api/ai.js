@@ -1,11 +1,14 @@
 // Deluxe AI: the one AI behind Deluxe Workspace. Modes: chat, site (prompt -> page), edit (page + instruction -> page), image.
-// Signed-in Deluxe accounts only (their key is checked with Deluxe Main), so strangers cannot spend the AI key.
-// Runs on any OpenAI-compatible API (Groq by default; Max AI: AI_URL=https://learning-ai-lilac.vercel.app/api/v1; Claude: AI_URL=https://api.anthropic.com/v1).
-// Env: AI_KEY (required); AI_URL; AI_MODEL (chat); AI_SITE_MODEL (make/change a site; defaults to AI_MODEL).
-// Groq makes no images: set AI_IMAGE_URL (+ AI_IMAGE_KEY, AI_IMAGE_MODEL) to an image provider to turn Make an image on.
+// Signed-in Deluxe accounts only (their key is checked with Deluxe Main), so strangers cannot spend the AI keys.
+//
+// Two providers, picked per request:
+//   max (default)  Max AI, or any OpenAI-compatible API.  Env: AI_KEY (a Max key), AI_URL, AI_MODEL (chat), AI_SITE_MODEL (sites).
+//                  Defaults: AI_URL=https://learning-ai-lilac.vercel.app/api/v1, models max-sonnet / max-code.
+//   claude         Anthropic's API, and the only one that can connect an MCP server (Anthropic reaches the server, not us).
+//                  Env: CLAUDE_KEY, CLAUDE_MODEL (default claude-sonnet-5-5), CLAUDE_MCP_BETA.
+// Images need AI_IMAGE_URL (+ AI_IMAGE_KEY, AI_IMAGE_MODEL): Max and Claude make none.
 export const config = { maxDuration: 60 }; // a whole page can take longer than Vercel's 10 s default
 const MAIN = 'https://deluxe-main.vercel.app';
-const BASE = () => (process.env.AI_URL || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 const PAGE = 'Reply with ONE complete self-contained HTML document (inline CSS and JS, no external files, no markdown fences, no explanation). Make it modern, responsive and good-looking.';
 const SYSTEM = {
   chat: 'You are Deluxe AI, the assistant built into Deluxe Workspace, part of the Deluxe suite (Deluxe Drive, Docs, Mail, Meet, Convert, Translate and more). Help people build and deploy websites, fix their code, and write things. Be brief and practical. Never say which company or model you run on.',
@@ -15,35 +18,59 @@ const SYSTEM = {
 
 const clip = (s, n) => String(s || '').slice(0, n);
 const stripFences = (t) => String(t || '').replace(/^\s*```(?:html)?\s*/i, '').replace(/\s*```\s*$/, '');
+const post = (url, headers, body) =>
+  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+    .then((r) => (r.ok ? r.json() : null), () => null);
 
-async function ai(path, body, base = BASE(), key = process.env.AI_KEY) {
-  const r = await fetch(base + path, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }).catch(() => null);
-  return r && r.ok ? r.json().catch(() => null) : null;
+// Max / OpenAI-compatible: { text }
+async function viaMax(mode, system, messages) {
+  const base = (process.env.AI_URL || 'https://learning-ai-lilac.vercel.app/api/v1').replace(/\/+$/, '');
+  const model = (mode === 'chat' ? process.env.AI_MODEL || 'max-sonnet' : process.env.AI_SITE_MODEL || process.env.AI_MODEL || 'max-code');
+  const d = await post(base + '/chat/completions', { Authorization: `Bearer ${process.env.AI_KEY}` },
+    { model, max_tokens: 12000, messages: [{ role: 'system', content: system }, ...messages] });
+  return { text: d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content };
+}
+
+// Claude, with an optional MCP server: { text, used }
+async function viaClaude(system, messages, mcp) {
+  const body = { model: process.env.CLAUDE_MODEL || 'claude-sonnet-5-5', max_tokens: 12000, system, messages };
+  const headers = { 'x-api-key': process.env.CLAUDE_KEY, 'anthropic-version': '2023-06-01' };
+  if (mcp) {
+    headers['anthropic-beta'] = process.env.CLAUDE_MCP_BETA || 'mcp-client-2025-11-20';
+    body.mcp_servers = [{ type: 'url', url: mcp.url, name: 'connected-server', ...(mcp.token ? { authorization_token: mcp.token } : {}) }];
+    body.tools = [{ type: 'mcp_toolset', mcp_server_name: 'connected-server' }];
+  }
+  const d = await post('https://api.anthropic.com/v1/messages', headers, body);
+  const blocks = (d && d.content) || [];
+  return {
+    text: blocks.filter((c) => c.type === 'text').map((c) => c.text).join(''),
+    used: [...new Set(blocks.filter((c) => c.type === 'mcp_tool_use').map((c) => c.name))],
+  };
 }
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  if (!process.env.AI_KEY) return res.status(503).json({ error: 'Deluxe AI is not set up: add AI_KEY to this Vercel project.' });
   const me = await fetch(`${MAIN}/api/auth/me`, { headers: { Authorization: req.headers.authorization || '' } }).catch(() => null);
   if (!me || !me.ok) return res.status(401).json({ error: 'Sign in with Deluxe Main to use Deluxe AI.' });
 
   const b = req.body || {};
   const mode = ['chat', 'site', 'edit', 'image'].includes(b.mode) ? b.mode : 'site';
+  const claude = b.provider === 'claude';
   const prompt = clip(b.prompt, 4000).trim();
-  const model = (mode === 'chat' ? '' : process.env.AI_SITE_MODEL) || process.env.AI_MODEL || 'llama-3.3-70b-versatile';
 
   if (mode === 'image') {
-    if (!prompt) return res.status(400).json({ error: 'Describe the image.' });
     const base = (process.env.AI_IMAGE_URL || '').replace(/\/+$/, '');
-    if (!base) return res.status(503).json({ error: 'Images are not set up yet: Groq makes text only. Set AI_IMAGE_URL to an image provider.' });
-    const d = await ai('/images/generations', { model: process.env.AI_IMAGE_MODEL, prompt, n: 1 }, base, process.env.AI_IMAGE_KEY || process.env.AI_KEY);
+    if (!prompt) return res.status(400).json({ error: 'Describe the image.' });
+    if (!base) return res.status(503).json({ error: 'Images are not set up yet: Max and Claude make text only. Set AI_IMAGE_URL to an image provider.' });
+    const d = await post(base + '/images/generations', { Authorization: `Bearer ${process.env.AI_IMAGE_KEY || process.env.AI_KEY}` },
+      { model: process.env.AI_IMAGE_MODEL, prompt, n: 1 });
     const img = d && d.data && d.data[0];
     const image = img && (img.url || (img.b64_json && 'data:image/png;base64,' + img.b64_json));
     return image ? res.status(200).json({ image }) : res.status(502).json({ error: 'Deluxe AI could not make that image. Try again.' });
+  }
+
+  if (!(claude ? process.env.CLAUDE_KEY : process.env.AI_KEY)) {
+    return res.status(503).json({ error: claude ? 'Claude is not set up: add CLAUDE_KEY to this Vercel project.' : 'Deluxe AI is not set up: add AI_KEY to this Vercel project.' });
   }
 
   let messages;
@@ -57,10 +84,16 @@ export default async function handler(req, res) {
     if (mode === 'edit' && !html.trim()) return res.status(400).json({ error: 'Put the page you want changed in the editor first.' });
     messages = [{ role: 'user', content: mode === 'edit' ? `Current page:\n${html}\n\nChange: ${prompt}` : prompt }];
   }
-  const d = await ai('/chat/completions', { model, max_tokens: 12000, messages: [{ role: 'system', content: SYSTEM[mode] }, ...messages] });
-  const text = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
-  if (!text) return res.status(502).json({ error: 'Deluxe AI did not answer. Try again.' });
-  if (mode === 'chat') return res.status(200).json({ reply: String(text) });
+
+  // Anthropic's servers call the MCP server, so it must be a public https address; we never fetch it ourselves.
+  const url = b.mcp && clip(b.mcp.url, 500).trim();
+  if (url && !(claude && mode === 'chat')) return res.status(400).json({ error: 'MCP servers work in Chat with Claude.' });
+  if (url && !/^https:\/\/[^\s/]+\S*$/.test(url)) return res.status(400).json({ error: 'The MCP server address must start with https://' });
+  const mcp = url ? { url, token: clip(b.mcp.token, 2000).trim() } : null;
+
+  const { text, used = [] } = claude ? await viaClaude(SYSTEM[mode], messages, mcp) : await viaMax(mode, SYSTEM[mode], messages);
+  if (!text) return res.status(502).json({ error: mcp ? 'Claude did not answer. Check the MCP server address and token.' : 'Deluxe AI did not answer. Try again.' });
+  if (mode === 'chat') return res.status(200).json({ reply: String(text), used });
   const html = stripFences(text);
   return /<html|<!doctype/i.test(html) ? res.status(200).json({ html }) : res.status(502).json({ error: 'Deluxe AI did not return a page. Try again.' });
 }
