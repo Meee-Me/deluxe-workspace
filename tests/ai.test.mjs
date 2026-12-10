@@ -28,6 +28,7 @@ assert.ok(seen.some((c) => c.url === 'https://api.groq.com/openai/v1/chat/comple
 process.env.AI_MODEL = 'chat-m'; process.env.AI_SITE_MODEL = 'code-m';
 await call({ mode: 'chat', messages: [{ role: 'user', content: 'hi' }] });
 assert.equal(seen.at(-1).body.model, 'chat-m');
+assert.equal(seen.at(-1).body.max_tokens, 12000, 'Claude needs a max_tokens');
 await call({ mode: 'site', prompt: 'x' });
 assert.equal(seen.at(-1).body.model, 'code-m');
 signedIn = false;

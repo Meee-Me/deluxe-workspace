@@ -1,6 +1,6 @@
 // Deluxe AI: the one AI behind Deluxe Workspace. Modes: chat, site (prompt -> page), edit (page + instruction -> page), image.
 // Signed-in Deluxe accounts only (their key is checked with Deluxe Main), so strangers cannot spend the AI key.
-// Runs on any OpenAI-compatible API (Groq by default, or Max AI: AI_URL=https://learning-ai-lilac.vercel.app/api/v1).
+// Runs on any OpenAI-compatible API (Groq by default; Max AI: AI_URL=https://learning-ai-lilac.vercel.app/api/v1; Claude: AI_URL=https://api.anthropic.com/v1).
 // Env: AI_KEY (required); AI_URL; AI_MODEL (chat); AI_SITE_MODEL (make/change a site; defaults to AI_MODEL).
 // Groq makes no images: set AI_IMAGE_URL (+ AI_IMAGE_KEY, AI_IMAGE_MODEL) to an image provider to turn Make an image on.
 export const config = { maxDuration: 60 }; // a whole page can take longer than Vercel's 10 s default
@@ -57,7 +57,7 @@ export default async function handler(req, res) {
     if (mode === 'edit' && !html.trim()) return res.status(400).json({ error: 'Put the page you want changed in the editor first.' });
     messages = [{ role: 'user', content: mode === 'edit' ? `Current page:\n${html}\n\nChange: ${prompt}` : prompt }];
   }
-  const d = await ai('/chat/completions', { model, messages: [{ role: 'system', content: SYSTEM[mode] }, ...messages] });
+  const d = await ai('/chat/completions', { model, max_tokens: 12000, messages: [{ role: 'system', content: SYSTEM[mode] }, ...messages] });
   const text = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
   if (!text) return res.status(502).json({ error: 'Deluxe AI did not answer. Try again.' });
   if (mode === 'chat') return res.status(200).json({ reply: String(text) });
