@@ -1,15 +1,26 @@
 import assert from 'node:assert/strict';
 Object.assign(process.env, { AI_KEY: 'k', CLAUDE_KEY: 'c' });
 const { default: handler } = await import('../api/ai.js');
-let signedIn = true, seen = [];
+let signedIn = true, seen = [], mcpCalls = [], script = [];
 globalThis.fetch = async (url, init) => {
   if (url.endsWith('/api/auth/me')) return new Response('{}', { status: signedIn ? 200 : 401 });
   const body = JSON.parse(init.body); seen.push({ url, headers: init.headers, body });
+  if (url === 'https://93.184.216.34/mcp') {
+    mcpCalls.push(body.method + (body.params && body.params.name ? ':' + body.params.name : ''));
+    if (body.method === 'notifications/initialized') return new Response(null, { status: 202 });
+    const result = body.method === 'initialize' ? { protocolVersion: '2025-03-26' }
+      : body.method === 'tools/list' ? { tools: [{ name: 'weather', description: 'Weather for a city', inputSchema: { type: 'object' } }] }
+      : { content: [{ type: 'text', text: 'Sunny in ' + body.params.arguments.city }] };
+    const headers = { 'Content-Type': body.method === 'tools/list' ? 'text/event-stream' : 'application/json', 'Mcp-Session-Id': 's1' };
+    const payload = JSON.stringify({ jsonrpc: '2.0', id: body.id, result });
+    return new Response(headers['Content-Type'] === 'application/json' ? payload : `event: message\ndata: ${payload}\n\n`, { headers });
+  }
   if (url.includes('anthropic.com')) {
     return Response.json({ content: [{ type: 'mcp_tool_use', name: 'lookup' }, { type: 'text', text: 'Claude says ' }, { type: 'text', text: 'hi' }] });
   }
   if (url.endsWith('/images/generations')) return Response.json({ data: [{ b64_json: 'AAA' }] });
   const chat = /Deluxe AI, the assistant/.test(body.messages[0].content);
+  if (script.length) return Response.json({ choices: [{ message: { content: script.shift() } }] });
   return Response.json({ choices: [{ message: { content: chat ? 'Hello!' : '```html\n<!doctype html><p>x</p>\n```' } }] });
 };
 const call = async (body, method = 'POST') => {
@@ -50,11 +61,29 @@ assert.ok(last().headers['anthropic-beta']);
 const n = seen.length;
 assert.equal((await call({ mode: 'chat', provider: 'claude', messages: hi, mcp: { url: 'http://mcp.example.com' } })).status, 400, 'https only');
 assert.equal((await call({ mode: 'chat', provider: 'claude', messages: hi, mcp: { url: 'javascript:alert(1)' } })).status, 400);
-assert.equal((await call({ mode: 'chat', messages: hi, mcp: { url: 'https://mcp.example.com' } })).status, 400, 'MCP is a Claude option');
 assert.equal((await call({ mode: 'site', provider: 'claude', prompt: 'x', mcp: { url: 'https://mcp.example.com' } })).status, 400);
 assert.equal(seen.length, n, 'rejected requests never reach a provider');
 delete process.env.CLAUDE_KEY;
 assert.equal((await call({ mode: 'chat', provider: 'claude', messages: hi })).status, 503);
+
+// MCP with Max: we connect, Max asks for a tool in JSON, we run it and give the result back
+script = ['{"tool":"weather","arguments":{"city":"Oslo"}}', 'It is sunny in Oslo.'];
+r = await call({ mode: 'chat', messages: hi, mcp: { url: 'https://93.184.216.34/mcp', token: 'tok' } });
+assert.deepEqual(r.body, { reply: 'It is sunny in Oslo.', used: ['weather'] });
+assert.deepEqual(mcpCalls, ['initialize', 'notifications/initialized', 'tools/list', 'tools/call:weather']);
+const maxCalls = seen.filter((c) => c.url.includes('/chat/completions')).slice(-2);
+assert.match(maxCalls[0].body.messages[0].content, /weather: Weather for a city/, 'tools are listed to the AI');
+assert.match(maxCalls[1].body.messages.at(-1).content, /Tool result for weather:\nSunny in Oslo/);
+script = ['{"tool":"delete_everything","arguments":{}}'];
+r = await call({ mode: 'chat', messages: hi, mcp: { url: 'https://93.184.216.34/mcp' } });
+assert.equal(mcpCalls.at(-1), 'tools/list', 'a tool the server does not have is never called');
+// the server we fetch for the user must be public
+const before = seen.length;
+for (const url of ['https://127.0.0.1/mcp', 'https://10.0.0.5/mcp', 'https://192.168.1.1/mcp', 'https://169.254.169.254/latest', 'https://[::1]/mcp', 'https://localhost/mcp', 'http://93.184.216.34/mcp', 'https://u:p@93.184.216.34/mcp', 'https://93.184.216.34:8443/mcp']) {
+  assert.equal((await call({ mode: 'chat', messages: hi, mcp: { url } })).status, 400, url);
+}
+assert.equal(seen.length, before, 'private addresses are never fetched');
+assert.equal((await call({ mode: 'site', prompt: 'x', mcp: { url: 'https://93.184.216.34/mcp' } })).status, 400, 'MCP is Chat only');
 
 // images need their own provider
 assert.equal((await call({ mode: 'image', prompt: 'gem' })).status, 503);

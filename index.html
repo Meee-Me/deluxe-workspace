@@ -46,8 +46,8 @@
     <div class="row">
       <label class="muted">AI: <select id="provider" style="background:#0d0b1a;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px"><option value="max">Max AI (default)</option><option value="claude">Claude</option></select></label>
     </div>
-    <div id="mcpbox" hidden>
-      <p class="muted" style="margin:10px 0 6px">🔌 Connect an MCP server: Claude can then use its tools in Chat. Use a public https:// address. A token, if you add one, is saved in your Deluxe account.</p>
+    <div id="mcpbox">
+      <p class="muted" style="margin:10px 0 6px">🔌 Connect an MCP server: the AI can then use its tools in Chat. Use a public https:// address. A token, if you add one, is saved in your Deluxe account.</p>
       <div class="row" style="margin-top:0"><input id="mcpUrl" placeholder="https://your-server.example.com/mcp" style="flex:2;min-width:220px"><input id="mcpToken" type="password" placeholder="Token (optional)" autocomplete="off" style="flex:1;min-width:140px"></div>
       <div class="row"><button id="mcpGo">Connect</button><button id="mcpOff" class="ghost">Disconnect</button><span id="mcpMsg" class="muted"></span></div>
     </div>
@@ -132,7 +132,7 @@ var CHAT = []; // [{role, content}], kept in the account as chat/main
 var PREFS = { provider: 'max', mcp: null }; // saved in the account as ai/prefs
 function savePrefs() { Deluxe.data.put('ai/prefs', PREFS); }
 function showPrefs() {
-  $('provider').value = PREFS.provider; $('mcpbox').hidden = PREFS.provider !== 'claude';
+  $('provider').value = PREFS.provider; 
   $('mcpUrl').value = PREFS.mcp ? PREFS.mcp.url : ''; $('mcpToken').value = PREFS.mcp ? PREFS.mcp.token || '' : '';
   $('mcpMsg').textContent = PREFS.mcp ? 'Connected' : '';
 }
@@ -140,12 +140,12 @@ $('provider').onchange = function () { PREFS.provider = this.value; savePrefs();
 $('mcpGo').onclick = function () {
   var url = $('mcpUrl').value.trim();
   if (!/^https:\/\//.test(url)) { $('mcpMsg').textContent = 'The address must start with https://'; return; }
-  PREFS.mcp = { url: url, token: $('mcpToken').value.trim() }; savePrefs(); showPrefs(); $('mcpMsg').textContent = 'Connected. Ask Claude something that needs it.';
+  PREFS.mcp = { url: url, token: $('mcpToken').value.trim() }; savePrefs(); showPrefs(); $('mcpMsg').textContent = 'Connected. Ask something that needs it.';
 };
 $('mcpOff').onclick = function () { PREFS.mcp = null; savePrefs(); showPrefs(); };
 function ask(body) {
   body.provider = PREFS.provider;
-  if (PREFS.provider === 'claude' && PREFS.mcp && body.mode === 'chat') body.mcp = PREFS.mcp;
+  if (PREFS.mcp && body.mode === 'chat') body.mcp = PREFS.mcp;
   return fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: JSON.stringify(body) })
     .then(function (r) { return r.json(); }).then(function (d) { if (d.error) throw new Error(d.error); return d; });
 }

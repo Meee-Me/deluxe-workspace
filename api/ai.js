@@ -4,10 +4,12 @@
 // Two providers, picked per request:
 //   max (default)  Max AI, or any OpenAI-compatible API.  Env: AI_KEY (a Max key), AI_URL, AI_MODEL (chat), AI_SITE_MODEL (sites).
 //                  Defaults: AI_URL=https://learning-ai-lilac.vercel.app/api/v1, models max-sonnet / max-code.
-//   claude         Anthropic's API, and the only one that can connect an MCP server (Anthropic reaches the server, not us).
+//   claude         Anthropic's API. Anthropic itself connects to the user's MCP server.
 //                  Env: CLAUDE_KEY, CLAUDE_MODEL (default claude-sonnet-5-5), CLAUDE_MCP_BETA.
+// MCP works with every AI in Chat: Claude connects itself; for Max we connect (api/_mcp.js) and let it ask for tools in JSON.
 // Images need AI_IMAGE_URL (+ AI_IMAGE_KEY, AI_IMAGE_MODEL): Max and Claude make none.
 export const config = { maxDuration: 60 }; // a whole page can take longer than Vercel's 10 s default
+import { connect } from './_mcp.js';
 const MAIN = 'https://deluxe-main.vercel.app';
 const PAGE = 'Reply with ONE complete self-contained HTML document (inline CSS and JS, no external files, no markdown fences, no explanation). Make it modern, responsive and good-looking.';
 const SYSTEM = {
@@ -21,6 +23,13 @@ const stripFences = (t) => String(t || '').replace(/^\s*```(?:html)?\s*/i, '').r
 const post = (url, headers, body) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
     .then((r) => (r.ok ? r.json() : null), () => null);
+
+const TOOL_HELP = (tools) => `\n\nYou can use tools from the user's connected MCP server. To use one, reply with ONLY one JSON object, e.g. {"tool":"name","arguments":{}}, and nothing else. You will receive the result, then answer the user normally. Tools:\n` +
+  tools.map((t) => `- ${t.name}: ${clip(t.description, 200)} ${clip(JSON.stringify(t.inputSchema || {}), 400)}`).join('\n');
+const asToolCall = (t) => {
+  const m = /^\s*(?:```(?:json)?\s*)?(\{[\s\S]*\})\s*(?:```)?\s*$/.exec(String(t));
+  try { const j = m && JSON.parse(m[1]); return j && typeof j.tool === 'string' ? j : null; } catch (e) { return null; }
+};
 
 // Max / OpenAI-compatible: { text }
 async function viaMax(mode, system, messages) {
@@ -87,11 +96,27 @@ export default async function handler(req, res) {
 
   // Anthropic's servers call the MCP server, so it must be a public https address; we never fetch it ourselves.
   const url = b.mcp && clip(b.mcp.url, 500).trim();
-  if (url && !(claude && mode === 'chat')) return res.status(400).json({ error: 'MCP servers work in Chat with Claude.' });
+  if (url && mode !== 'chat') return res.status(400).json({ error: 'MCP servers work in Chat.' });
   if (url && !/^https:\/\/[^\s/]+\S*$/.test(url)) return res.status(400).json({ error: 'The MCP server address must start with https://' });
   const mcp = url ? { url, token: clip(b.mcp.token, 2000).trim() } : null;
 
-  const { text, used = [] } = claude ? await viaClaude(SYSTEM[mode], messages, mcp) : await viaMax(mode, SYSTEM[mode], messages);
+  let text, used = [];
+  if (claude) ({ text, used } = await viaClaude(SYSTEM[mode], messages, mcp));
+  else if (!mcp) ({ text } = await viaMax(mode, SYSTEM[mode], messages));
+  else {
+    let server;
+    try { server = await connect(mcp.url, mcp.token); } catch (e) { return res.status(400).json({ error: e.message }); }
+    const names = new Set(server.tools.map((t) => t.name));
+    const system = SYSTEM[mode] + TOOL_HELP(server.tools);
+    for (let i = 0; ; i++) {
+      ({ text } = await viaMax(mode, system, messages));
+      const call = i < 4 && text && asToolCall(text);
+      if (!call || !names.has(call.tool)) break;
+      const result = await server.call(call.tool, call.arguments).catch((e) => 'Error: ' + e.message);
+      used.push(call.tool);
+      messages.push({ role: 'assistant', content: text }, { role: 'user', content: `Tool result for ${call.tool}:\n${clip(result, 6000)}` });
+    }
+  }
   if (!text) return res.status(502).json({ error: mcp ? 'Claude did not answer. Check the MCP server address and token.' : 'Deluxe AI did not answer. Try again.' });
   if (mode === 'chat') return res.status(200).json({ reply: String(text), used });
   const html = stripFences(text);
