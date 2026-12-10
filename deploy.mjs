@@ -9,13 +9,15 @@ import { join, relative, sep } from 'node:path';
 
 const { DEPLOY_URL, DEPLOY_TOKEN } = process.env;
 if (!DEPLOY_URL || !DEPLOY_TOKEN) { console.error('Set DEPLOY_URL and DEPLOY_TOKEN.'); process.exit(1); }
-const dir = process.argv[2] || ['dist', 'build', 'out', 'public'].find(existsSync) || '.';
-const SKIP = new Set(['.git', 'node_modules', '.github']);
+const dir = process.argv[2] || ['dist', 'build', 'out', 'public'].find(existsSync) || (existsSync('index.html') ? '.' : '');
+if (!dir) { console.error('No output folder found (dist, build, out, public) and no index.html here. Pass the folder: node deploy.mjs <folder>'); process.exit(1); }
+// Dotfiles (.env, .git, ...) are never uploaded; only .well-known is.
+const SKIP = (name) => name === 'node_modules' || (name.startsWith('.') && name !== '.well-known');
 
 async function walk(d) {
   const out = [];
   for (const e of await readdir(d, { withFileTypes: true })) {
-    if (SKIP.has(e.name)) continue;
+    if (SKIP(e.name)) continue;
     const p = join(d, e.name);
     if (e.isDirectory()) out.push(...(await walk(p)));
     else if (e.isFile()) out.push(p);
@@ -46,5 +48,5 @@ console.log(`Uploading ${d.missing.length} new files`);
 for (let i = 0; i < d.missing.length; i += 8) {
   await Promise.all(d.missing.slice(i, i + 8).map(async (h) => call(`/api/blob/${h}`, { method: 'PUT', body: await readFile(byHash.get(h).abs) })));
 }
-const done = await call(`/api/deploy/${d.id}/finalize`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: `Uploaded ${files.length} files (${d.missing.length} new).` }) });
+const done = await call(`/api/deploy/${d.id}/finalize`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log: (process.env.BUILD_LOG && existsSync(process.env.BUILD_LOG) ? (await readFile(process.env.BUILD_LOG, 'utf8')).slice(-90000) + '\n' : '') + `Uploaded ${files.length} files (${d.missing.length} new).` }) });
 console.log(done.production ? 'Production:' : 'Preview:', done.urls.join('\n  '));

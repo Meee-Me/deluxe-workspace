@@ -2,234 +2,376 @@
 <html lang="en" data-deluxe-app="workspace">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Deluxe Workspace</title>
-<meta name="description" content="Deploy a website in one click, or let AI build it. Your Deluxe account, no setup.">
+<meta name="description" content="Push to GitHub and get a live URL. Share a page in one click. Build with Deluxe AI.">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0a16">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://deluxe-main.vercel.app/deluxe-suite.css">
 <style>
-  :root { --bg:#0d0b1a; --card:#17142b; --line:#2b2750; --txt:#ece9ff; --mut:#9d98c8; --a:#8b6cff; }
-  * { box-sizing: border-box }
-  body { margin:0; background:var(--bg); color:var(--txt); }
-  header { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line) }
-  header b { font-size:20px }
-  main { max-width:960px; margin:0 auto; padding:24px 16px 60px; display:grid; gap:20px }
-  section { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px }
-  h2 { margin:0 0 12px; font-size:18px }
-  input, textarea { width:100%; background:#0d0b1a; color:var(--txt); border:1px solid var(--line); border-radius:10px; padding:10px; font:inherit }
-  textarea { min-height:220px; font:13px/1.4 ui-monospace, monospace; resize:vertical }
-  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center }
-  button, .btn { background:linear-gradient(135deg,var(--gem-a),var(--gem-b)); color:#fff; border:0; border-radius:999px; padding:9px 16px; font:600 14px inherit; cursor:pointer; text-decoration:none }
-  button.ghost, .btn.ghost { background:none; border:1px solid var(--line); color:var(--txt) }
-  button:disabled { opacity:.5; cursor:wait }
-  .site { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center; padding:10px 0; border-top:1px solid var(--line) }
+  :root {
+    --ink:#0b0a16; --panel:#14112a; --raise:#1c1840; --line:#2c2756; --text:#f1eeff; --mut:#a59fcf;
+    --live:#5eead4; --warn:#fbbf24; --bad:#ff7a90; --r:12px;
+  }
+  * { box-sizing:border-box }
+  html { background:var(--ink) }
+  body { margin:0; font-family:var(--suite-body, system-ui, sans-serif); color:var(--text); font-size:16px; line-height:1.5; min-height:100vh;
+    background: radial-gradient(900px 420px at 85% -10%, color-mix(in srgb, var(--gem-b) 22%, transparent), transparent 70%), var(--ink) }
+  a { color:inherit }
+  :focus-visible { outline:2px solid var(--gem-a); outline-offset:2px }
+  [hidden] { display:none !important }
+
+  /* chrome */
+  .bar { display:flex; align-items:center; gap:20px; padding:12px clamp(16px,4vw,32px); border-bottom:1px solid var(--line); position:sticky; top:0; background:color-mix(in srgb,var(--ink) 88%,transparent); backdrop-filter:blur(10px); z-index:20 }
+  .brand { display:flex; align-items:center; gap:10px; font:700 20px var(--suite-display); text-decoration:none; letter-spacing:-.02em }
+  .brand img { width:30px; height:30px; border-radius:9px }
+  nav { display:flex; gap:4px }
+  #account { margin-left:auto }
+  nav a { padding:8px 14px; border-radius:999px; text-decoration:none; color:var(--mut); font-weight:500 }
+  nav a:hover { color:var(--text) }
+  nav a[aria-current="page"] { color:var(--text); background:var(--raise) }
+  main { max-width:980px; margin:0 auto; padding:32px clamp(16px,4vw,32px) 96px }
+  h1, h2 { font-family:var(--suite-display, system-ui, sans-serif) }
+  h1 { font-size:clamp(28px,5vw,40px); margin:0 0 6px; line-height:1.1 }
+  h2 { font-size:20px; margin:0 0 12px }
+  .lead { color:var(--mut); margin:0 0 24px; max-width:60ch }
   .muted { color:var(--mut); font-size:14px }
-  #msg { min-height:20px; color:#7ee7b0 } #msg.err { color:#ff8a9b }
+  .head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:24px }
+
+  /* controls */
+  input, textarea, select { width:100%; background:var(--ink); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit }
+  textarea { font:13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize:vertical }
+  label.f { display:grid; gap:6px; font-size:14px; color:var(--mut) }
+  .btn, button { font:600 14px var(--suite-body); border:0; border-radius:999px; padding:10px 18px; cursor:pointer; color:#fff; text-decoration:none; display:inline-flex; align-items:center; gap:8px; background:linear-gradient(135deg,var(--gem-a),var(--gem-b)); min-height:40px }
+  .btn.quiet, button.quiet { background:transparent; border:1px solid var(--line); color:var(--text) }
+  .btn.quiet:hover, button.quiet:hover { border-color:var(--gem-a) }
+  button.danger { background:transparent; border:1px solid var(--line); color:var(--bad) }
+  button:disabled { opacity:.5; cursor:progress }
+  button.sm, .btn.sm { padding:6px 12px; min-height:32px; font-size:13px }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:20px }
+  code, .mono { font:13px ui-monospace, SFMono-Regular, Menlo, monospace }
+
+  /* landing */
+  .hero { padding:clamp(24px,8vw,80px) 0 32px }
+  .hero h1 { font-size:clamp(36px,8vw,68px); max-width:14ch; margin-bottom:20px }
+  .hero .lead { font-size:18px }
+  .facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:28px; margin-top:56px; padding-top:28px; border-top:1px solid var(--line) }
+  .facts b { display:block; font:700 17px var(--suite-display); margin-bottom:4px }
+
+  /* projects */
+  .proj { border:1px solid var(--line); border-radius:var(--r); background:var(--panel); margin-bottom:12px; overflow:hidden }
+  .proj-top { display:flex; gap:16px; align-items:center; padding:16px 20px; flex-wrap:wrap }
+  .proj-name { font:700 18px var(--suite-display); min-width:120px }
+  .proj-url { font:13px ui-monospace, monospace; color:var(--live); text-decoration:none; word-break:break-all }
+  .proj-url:hover { text-decoration:underline }
+  .proj-state { margin-left:auto; color:var(--mut); font-size:14px; display:flex; gap:8px; align-items:center }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--line); flex:none }
+  .dot.live { background:var(--live); box-shadow:0 0 0 0 color-mix(in srgb,var(--live) 60%,transparent); animation:pulse 2.4s infinite }
+  .dot.error { background:var(--bad) } .dot.queued { background:var(--warn) } .dot.ready { background:var(--mut) }
+  @keyframes pulse { 70% { box-shadow:0 0 0 8px transparent } 100% { box-shadow:0 0 0 0 transparent } }
+  .deps { border-top:1px solid var(--line); background:var(--ink); padding:6px 20px 14px }
+  .dep { display:grid; grid-template-columns:20px 1fr auto; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent) }
+  .dep:last-child { border-bottom:0 }
+  .dep small { color:var(--mut) }
+  .badge { font-size:12px; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--mut) }
+  .badge.live { color:var(--live); border-color:color-mix(in srgb,var(--live) 50%,transparent) }
+  .badge.error { color:var(--bad); border-color:color-mix(in srgb,var(--bad) 50%,transparent) }
+  .proj-actions { display:flex; gap:8px; padding:0 20px 14px; flex-wrap:wrap }
+
+  .setup ol { margin:0; padding-left:20px; display:grid; gap:14px }
+  .setup textarea { min-height:400px; margin-top:8px }
+  .token { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap }
+  .token code { background:var(--ink); border:1px solid var(--line); border-radius:8px; padding:6px 10px; word-break:break-all }
+  .empty { text-align:center; padding:48px 20px; border:1px dashed var(--line); border-radius:var(--r) }
+  .empty h2 { margin-bottom:6px }
+  .notice { border:1px solid color-mix(in srgb,var(--warn) 50%,transparent); color:var(--warn); border-radius:var(--r); padding:14px 18px }
+
+  /* AI */
+  .chat { display:grid; gap:10px; max-height:52vh; overflow:auto; padding:4px 2px 12px }
+  .msg { padding:10px 14px; border-radius:14px; white-space:pre-wrap; max-width:min(640px,90%); overflow-wrap:anywhere }
+  .msg.user { background:var(--raise); justify-self:end; border-bottom-right-radius:4px }
+  .msg.ai { background:var(--panel); border:1px solid var(--line); border-bottom-left-radius:4px }
+  .composer { display:grid; gap:10px; margin-top:8px }
+  details summary { cursor:pointer; color:var(--mut); padding:6px 0 }
+  .tools { display:grid; gap:10px; padding:12px 0 }
+  .out img { max-width:100%; border-radius:var(--r); margin-top:12px }
+
+  /* share */
+  .site-row { display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 0; border-top:1px solid var(--line) }
+
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:var(--r); width:min(760px,94vw); padding:20px }
+  dialog::backdrop { background:rgba(5,4,12,.7) }
+  dialog pre { max-height:60vh; overflow:auto; background:var(--ink); border-radius:10px; padding:14px; margin:12px 0; white-space:pre-wrap; font:12.5px/1.5 ui-monospace, monospace }
+
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--raise); border:1px solid var(--line); padding:10px 18px; border-radius:999px; z-index:50; max-width:90vw; opacity:0; pointer-events:none; transition:opacity .2s }
+  #toast.on { opacity:1 } #toast.err { border-color:var(--bad); color:var(--bad) }
+  @media (max-width:640px) { .bar { flex-wrap:wrap; gap:8px } nav { order:3; width:100%; overflow:auto } .proj-state { margin-left:0 } }
+  @media (prefers-reduced-motion:reduce) { .dot.live { animation:none } #toast { transition:none } }
 </style>
 </head>
 <body>
-<header><b>Deluxe Workspace</b><div id="account"></div></header>
+<header class="bar">
+  <a class="brand" href="#projects"><img src="icon.svg" alt="">Workspace</a>
+  <nav id="tabs" aria-label="Sections" hidden>
+    <a href="#projects" data-tab="projects">Projects</a>
+    <a href="#ai" data-tab="ai">Deluxe AI</a>
+    <a href="#share" data-tab="share">Quick share</a>
+  </nav>
+  <div id="account"></div>
+</header>
+
 <main>
-  <section id="gate"><p class="muted">Loading…</p></section>
-
-  <section id="ai" hidden>
-    <h2>✨ Deluxe AI</h2>
-    <div id="chat" style="max-height:320px;overflow:auto;display:grid;gap:8px;margin-bottom:10px"></div>
-    <input id="prompt" placeholder="Ask anything, or describe a site / image to make" maxlength="4000">
-    <div class="row">
-      <button id="send">Chat</button>
-      <button id="gen" class="ghost">Make a site</button>
-      <button id="edit" class="ghost">Change my site in the editor</button>
-      <button id="img" class="ghost">Make an image</button>
-      <button id="clear" class="ghost">Clear chat</button>
-    </div>
-    <div class="row">
-      <label class="muted">AI: <select id="provider" style="background:#0d0b1a;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px"><option value="max">Max AI (default)</option><option value="claude">Claude</option></select></label>
-    </div>
-    <div id="mcpbox">
-      <p class="muted" style="margin:10px 0 6px">🔌 Connect an MCP server: the AI can then use its tools in Chat. Use a public https:// address. A token, if you add one, is saved in your Deluxe account.</p>
-      <div class="row" style="margin-top:0"><input id="mcpUrl" placeholder="https://your-server.example.com/mcp" style="flex:2;min-width:220px"><input id="mcpToken" type="password" placeholder="Token (optional)" autocomplete="off" style="flex:1;min-width:140px"></div>
-      <div class="row"><button id="mcpGo">Connect</button><button id="mcpOff" class="ghost">Disconnect</button><span id="mcpMsg" class="muted"></span></div>
-    </div>
-    <div id="out" style="margin-top:10px"></div>
-  </section>
-
-  <section id="projects" hidden>
-    <h2>📦 Projects <span class="muted">(push to GitHub, get a live URL)</span></h2>
-    <div class="row" style="margin-top:0"><input id="pname" placeholder="project-name" maxlength="30" style="width:220px"><input id="pbranch" placeholder="production branch (main)" maxlength="60" style="width:240px"><button id="pcreate">Create project</button><span id="pmsg" class="muted" role="status"></span></div>
-    <div id="setup" hidden></div>
-    <div id="plist" class="muted">No projects yet.</div>
-  </section>
-
-  <section id="deploy" hidden>
-    <h2>🚀 Quick share (one HTML file)</h2>
-    <input id="name" placeholder="Site name" maxlength="60">
-    <div class="row" style="margin-top:10px"><textarea id="html" placeholder="Paste your site's HTML here (one file: CSS and JS inline), or choose a file."></textarea></div>
-    <div class="row">
-      <input id="file" type="file" accept=".html,.htm,text/html" style="width:auto">
-      <button id="save">Deploy</button><span id="msg" role="status"></span>
+  <!-- signed out -->
+  <section id="landing" class="hero">
+    <h1>Push to GitHub. Get a live URL.</h1>
+    <p class="lead">Deploy a site from your repository, roll back in one click, share a page without setting anything up, and build with Deluxe AI. All with your Deluxe account.</p>
+    <button id="signin" type="button">Sign in with Deluxe Main</button>
+    <div class="facts">
+      <div><b>Every push is a deployment</b><span class="muted">The production branch goes live. Other branches get their own preview address.</span></div>
+      <div><b>Roll back instantly</b><span class="muted">Point the live address at an older deployment. Nothing is rebuilt.</span></div>
+      <div><b>Build with Deluxe AI</b><span class="muted">Describe a site, or change the one you have, then deploy it.</span></div>
     </div>
   </section>
 
-  <section id="sites" hidden>
-    <h2>Your sites</h2>
-    <div id="list" class="muted">No sites yet.</div>
+  <!-- projects -->
+  <section id="projects" data-view hidden>
+    <div class="head">
+      <div><h1>Projects</h1><p class="lead" style="margin:0">Each project is a GitHub repository that deploys on every push.</p></div>
+      <button id="newToggle" type="button">New project</button>
+    </div>
+    <form id="newForm" class="panel row" hidden style="margin-bottom:16px;align-items:flex-end">
+      <label class="f" style="flex:2;min-width:200px">Project name<input id="pname" required minlength="2" maxlength="30" pattern="[a-z0-9]([a-z0-9]|-(?!-))*[a-z0-9]" placeholder="my-shop" autocomplete="off" autocapitalize="off"></label>
+      <label class="f" style="flex:1;min-width:160px">Production branch<input id="pbranch" maxlength="60" value="main" autocomplete="off"></label>
+      <button type="submit" id="pcreate">Create project</button>
+    </form>
+    <div id="setup" class="panel setup" hidden style="margin-bottom:16px"></div>
+    <div id="plist"></div>
+  </section>
+
+  <!-- AI -->
+  <section id="ai" data-view hidden>
+    <div class="head"><div><h1>Deluxe AI</h1><p class="lead" style="margin:0">Ask anything, or have it make a site and put it in the editor.</p></div>
+      <button id="clear" class="quiet sm" type="button">Clear chat</button></div>
+    <div class="panel">
+      <div id="chat" class="chat" aria-live="polite"></div>
+      <div class="composer">
+        <textarea id="prompt" rows="3" maxlength="4000" placeholder="Ask a question, or describe a site or an image"></textarea>
+        <div class="row">
+          <button id="send" type="button">Send</button>
+          <button id="gen" class="quiet" type="button">Make a site</button>
+          <button id="edit" class="quiet" type="button">Change the site in the editor</button>
+          <button id="img" class="quiet" type="button">Make an image</button>
+          <label class="muted" style="margin-left:auto">AI <select id="provider" style="width:auto;padding:6px 10px"><option value="max">Max AI</option><option value="claude">Claude</option></select></label>
+        </div>
+        <details><summary>Connect an MCP server</summary>
+          <div class="tools">
+            <p class="muted" style="margin:0">The AI can then use that server's tools in Chat. Use a public https:// address. A token is saved in your Deluxe account.</p>
+            <div class="row"><input id="mcpUrl" placeholder="https://your-server.example.com/mcp" aria-label="MCP server address" style="flex:2;min-width:220px"><input id="mcpToken" type="password" placeholder="Token (optional)" aria-label="MCP token" autocomplete="off" style="flex:1;min-width:140px"></div>
+            <div class="row"><button id="mcpGo" class="sm" type="button">Connect</button><button id="mcpOff" class="quiet sm" type="button">Disconnect</button><span id="mcpMsg" class="muted"></span></div>
+          </div>
+        </details>
+        <div id="out" class="out"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- quick share -->
+  <section id="share" data-view hidden>
+    <div class="head"><div><h1>Quick share</h1><p class="lead" style="margin:0">One HTML file, one link. The link carries the whole page, so anyone can open it.</p></div></div>
+    <div class="panel" style="margin-bottom:16px;display:grid;gap:12px">
+      <label class="f">Name<input id="name" maxlength="60" placeholder="My page"></label>
+      <label class="f">HTML<textarea id="html" rows="12" placeholder="Paste a page here (CSS and JS inline), or choose a file, or make one with Deluxe AI."></textarea></label>
+      <div class="row"><input id="file" type="file" accept=".html,.htm,text/html" aria-label="Choose an HTML file" style="width:auto"><button id="save" type="button">Save and get link</button></div>
+    </div>
+    <div class="panel"><h2>Your pages</h2><div id="list" class="muted">Nothing saved yet.</div></div>
   </section>
 </main>
+
+<dialog id="logDlg"><h2 id="logTitle">Build log</h2><pre id="logText"></pre><button class="quiet" type="button" id="logClose">Close</button></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
 <script src="https://deluxe-main.vercel.app/deluxe.js" data-app="workspace"></script>
 <script src="codec.js"></script>
 <script>
 var $ = function (id) { return document.getElementById(id); };
-var ID = null; // the site being edited
-function say(t, err) { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; }
-function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+// The hosting Worker (wrangler.jsonc). Also set it in vercel.json so this page can reach it.
+var WORKER = 'https://deluxe-workspace.deluxelordd.workers.dev';
+
+function h(tag, attrs) {
+  var el = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') el.textContent = attrs[k]; else if (k.slice(0, 2) === 'on') el[k] = attrs[k]; else el.setAttribute(k, attrs[k]); });
+  for (var i = 2; i < arguments.length; i++) if (arguments[i] != null) el.append(arguments[i]);
+  return el;
+}
+var toastTimer;
+function toast(text, bad) { var t = $('toast'); t.textContent = text; t.className = 'on' + (bad ? ' err' : ''); clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = ''; }, bad ? 6000 : 2800); }
+function copy(text, btn) { navigator.clipboard.writeText(text).then(function () { var o = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = o; }, 1400); }, function () { toast('Copy failed. Select the text and copy it.', true); }); }
+function ago(ms) { var s = Math.max(1, (Date.now() - ms) / 1000 | 0); return s < 60 ? 'just now' : s < 3600 ? (s / 60 | 0) + ' min ago' : s < 86400 ? (s / 3600 | 0) + ' h ago' : (s / 86400 | 0) + ' d ago'; }
+function busy(btn, label, work) { var old = btn.textContent; btn.disabled = true; btn.textContent = label; return work.catch(function (e) { toast(e.message, true); }).then(function () { btn.disabled = false; btn.textContent = old; }); }
+
+/* ---- tabs ---- */
+function route() {
+  var tab = (location.hash || '#projects').slice(1);
+  if (!['projects', 'ai', 'share'].includes(tab)) tab = 'projects';
+  document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = !(SIGNED && s.id === tab); });
+  document.querySelectorAll('#tabs a').forEach(function (a) { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+var SIGNED = false;
+addEventListener('hashchange', route);
 
 Deluxe.button($('account'));
+$('signin').onclick = function () { Deluxe.signIn(); };
 Deluxe.ready.then(function (user) {
-  $('gate').hidden = !!user;
-  ['ai', 'projects', 'deploy', 'sites'].forEach(function (id) { $(id).hidden = !user; });
-  if (!user) { $('gate').innerHTML = '<h2>Deploy sites. Build with AI.</h2><p class="muted">Sign in with your Deluxe account to start.</p><button onclick="Deluxe.signIn()">Sign in with Deluxe Main</button>'; return; }
-  refresh(); projects(); loadChat(); Deluxe.data.get('ai/prefs').then(function (v) { if (v) { PREFS = v; showPrefs(); } }, function () {});
+  SIGNED = !!user;
+  $('landing').hidden = SIGNED; $('tabs').hidden = !SIGNED;
+  route();
+  if (!user) return;
+  loadProjects(); loadSites(); loadChat();
+  Deluxe.data.get('ai/prefs').then(function (v) { if (v) { PREFS = v; showPrefs(); } }, function () {});
 });
 
-function refresh() {
-  Deluxe.data.list({ prefix: 'site/', order: 'desc' }).then(function (items) {
-    $('list').innerHTML = items.length ? '' : 'No sites yet.';
-    items.forEach(function (it) {
-      var d = document.createElement('div'); d.className = 'site';
-      d.innerHTML = '<b>' + esc(it.value.name) + '</b><span class="row" style="margin:0"></span>';
-      var r = d.lastChild;
-      [['Open', function () { link(it).then(function (u) { open(u, '_blank', 'noopener'); }); }],
-       ['Copy link', function (b) { link(it).then(function (u) { navigator.clipboard.writeText(u); b.textContent = 'Copied'; }); }],
-       ['Edit', function () { ID = it.key; $('name').value = it.value.name; $('html').value = it.value.html; scrollTo(0, 0); }],
-       ['Delete', function () { if (confirm('Delete ' + it.value.name + '? Links you shared stay alive.')) Deluxe.data.remove(it.key).then(refresh); }]
-      ].forEach(function (a, i) {
-        var b = document.createElement('button'); b.className = i ? 'ghost' : ''; b.textContent = a[0];
-        b.onclick = function () { a[1](b); }; r.appendChild(b);
-      });
-      $('list').appendChild(d);
-    });
-  }, function (e) { $('list').textContent = e.message || 'Could not load your sites.'; });
+/* ---- projects: GitHub push -> build (GitHub Actions) -> deploy -> live URL ---- */
+function papi(method, path, body) {
+  return fetch('/platform' + path, { method: method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: body && JSON.stringify(body) })
+    .then(function (r) { return r.json().catch(function () { throw new Error('Hosting is not connected yet. Deploy the hosting Worker (see the README), then reload.'); }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); },
+      function () { throw new Error('Could not reach hosting. Check your connection.'); });
 }
-// shortcut: the link carries the whole site (single HTML file, a few hundred KB at most); upgrade to server storage for bigger sites or editable-in-place links.
-function link(it) { return encodeSite(it.value.html).then(function (s) { return location.origin + '/view.html#' + s; }); }
+function workflow() {
+  return 'name: Deploy to Deluxe Workspace\non: [push]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n' +
+    '      - name: Build\n        run: |\n          if [ -f package.json ]; then (npm ci || npm install) && npm run build --if-present; fi 2>&1 | tee "$RUNNER_TEMP/build.log"\n' +
+    '      - name: Deploy\n        run: curl -fsSL ' + location.origin + '/deploy.mjs -o "$RUNNER_TEMP/deploy.mjs" && node "$RUNNER_TEMP/deploy.mjs"\n        env:\n          DEPLOY_URL: ' + WORKER + '\n          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n          BUILD_LOG: ${{ runner.temp }}/build.log\n';
+}
+function showSetup(name, token) {
+  var box = $('setup'); box.hidden = false; box.replaceChildren(
+    h('h2', { text: name + ' is ready' }),
+    h('ol', {},
+      h('li', {}, 'In your GitHub repository, open Settings, Secrets and variables, Actions, and add a secret named ', h('code', { text: 'DEPLOY_TOKEN' }), ' with this value. It is shown only now.',
+        h('div', { class: 'token' }, h('code', { text: token }), h('button', { class: 'sm quiet', type: 'button', text: 'Copy token', onclick: function (e) { copy(token, e.target); } }))),
+      h('li', {}, 'Add this file to the repository as ', h('code', { text: '.github/workflows/deploy.yml' }), ':',
+        h('textarea', { readonly: '', rows: 12, 'aria-label': 'Workflow file', text: workflow() }),
+        h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'sm quiet', type: 'button', text: 'Copy workflow', onclick: function (e) { copy(workflow(), e.target); } }))),
+      h('li', {}, 'Push. Your production branch goes live at the address below; other branches get a preview address.')),
+    h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { class: 'quiet sm', type: 'button', text: 'Done', onclick: function () { box.hidden = true; } })));
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+$('newToggle').onclick = function () { $('newForm').hidden = !$('newForm').hidden; if (!$('newForm').hidden) $('pname').focus(); };
+$('newForm').onsubmit = function (e) {
+  e.preventDefault();
+  busy($('pcreate'), 'Creating…', papi('POST', '/api/projects', { name: $('pname').value.trim().toLowerCase(), branch: $('pbranch').value.trim() || 'main' })
+    .then(function (d) { $('pname').value = ''; $('newForm').hidden = true; showSetup(d.name, d.token); toast('Project created'); return loadProjects(); }));
+};
+function depRow(p, dep, liveId) {
+  var live = dep.id === liveId, state = live ? 'live' : dep.status;
+  var actions = h('div', { class: 'row' });
+  if (dep.status === 'ready') actions.append(h('a', { class: 'btn quiet sm', href: dep.url, target: '_blank', rel: 'noopener', text: 'Visit' }));
+  actions.append(h('button', { class: 'quiet sm', type: 'button', text: 'Log', onclick: function () {
+    papi('GET', '/api/projects/' + p.name + '/deployments/' + dep.id + '/log').then(function (d) { $('logTitle').textContent = p.name + ' · ' + dep.branch + ' · ' + dep.id; $('logText').textContent = d.log || 'No log was sent.'; $('logDlg').showModal(); }).catch(function (e) { toast(e.message, true); }); } }));
+  if (dep.status === 'ready' && !live) actions.append(h('button', { class: 'sm', type: 'button', text: 'Make live', onclick: function (e) {
+    busy(e.target, 'Switching…', papi('POST', '/api/projects/' + p.name + '/promote', { deployment: dep.id }).then(function () { toast('Live address now points to ' + dep.id); return loadProjects(); })); } }));
+  return h('div', { class: 'dep' }, h('span', { class: 'dot ' + state }),
+    h('div', {}, h('b', { text: dep.branch }), ' ', h('span', { class: 'badge ' + state, text: live ? 'Live' : dep.status === 'ready' ? 'Preview' : dep.status === 'error' ? 'Failed' : 'Building' }), h('br'),
+      h('small', { text: (dep.sha ? dep.sha.slice(0, 7) + ' · ' : '') + ago(dep.created_at) })), actions);
+}
+function projectRow(p) {
+  var state = h('span', { class: 'proj-state' }, h('span', { class: 'dot' }), h('span', { text: 'Loading…' }));
+  var deps = h('div', { class: 'deps', hidden: '' });
+  var toggle = h('button', { class: 'quiet sm', type: 'button', text: 'Deployments', 'aria-expanded': 'false', onclick: function () { deps.hidden = !deps.hidden; toggle.setAttribute('aria-expanded', String(!deps.hidden)); } });
+  var row = h('article', { class: 'proj' },
+    h('div', { class: 'proj-top' }, h('span', { class: 'proj-name', text: p.name }), h('a', { class: 'proj-url', href: p.url, target: '_blank', rel: 'noopener', text: p.url.replace('https://', '') }), state),
+    deps,
+    h('div', { class: 'proj-actions' }, toggle,
+      h('button', { class: 'quiet sm', type: 'button', text: 'Set up deploys', onclick: function (e) { busy(e.target, 'Making token…', papi('POST', '/api/projects/' + p.name + '/token').then(function (t) { showSetup(p.name, t.token); toast('New token made. The old one stopped working.'); })); } }),
+      h('button', { class: 'danger sm', type: 'button', text: 'Delete', onclick: function () { if (confirm('Delete ' + p.name + ', all its deployments and files? This cannot be undone.')) papi('DELETE', '/api/projects/' + p.name).then(function () { toast('Deleted ' + p.name); return loadProjects(); }).catch(function (e) { toast(e.message, true); }); } })));
+  papi('GET', '/api/projects/' + p.name + '/deployments').then(function (x) {
+    var live = x.deployments.find(function (d) { return d.production; });
+    state.replaceChildren(h('span', { class: 'dot ' + (live ? 'live' : x.deployments.length ? 'ready' : '') }),
+      h('span', { text: live ? 'Live · ' + live.branch + ' · ' + ago(live.created_at) : x.deployments.length ? 'No live deployment' : 'No deployments yet' }));
+    deps.replaceChildren(...(x.deployments.length ? x.deployments.map(function (d) { return depRow(p, d, live && live.id); }) : [h('p', { class: 'muted', text: 'Push to the ' + p.prod_branch + ' branch and it appears here.' })]));
+    if (!x.deployments.length) { deps.hidden = false; toggle.setAttribute('aria-expanded', 'true'); }
+  }).catch(function (e) { state.replaceChildren(h('span', { class: 'dot error' }), h('span', { text: e.message })); });
+  return row;
+}
+function loadProjects() {
+  return papi('GET', '/api/projects').then(function (d) {
+    $('plist').replaceChildren(...(d.projects.length ? d.projects.map(projectRow) : [h('div', { class: 'empty' }, h('h2', { text: 'No projects yet' }), h('p', { class: 'muted', text: 'Create a project, add its token to your GitHub repository, and push. Your site goes live on its own address.' }), h('button', { type: 'button', text: 'New project', onclick: function () { $('newToggle').click(); } }))]));
+  }).catch(function (e) { $('plist').replaceChildren(h('div', { class: 'notice', text: e.message })); });
+}
+$('logClose').onclick = function () { $('logDlg').close(); };
 
-$('file').onchange = function () {
-  var f = this.files[0]; if (!f) return;
-  f.text().then(function (t) { $('html').value = t; if (!$('name').value) $('name').value = f.name.replace(/\.html?$/i, ''); });
-};
-$('save').onclick = function () {
-  var html = $('html').value.trim(), name = $('name').value.trim() || 'Untitled site';
-  if (!html) return say('Add some HTML first.', true);
-  if (html.length > 500000) return say('One file up to 500 KB, please.', true);
-  var key = ID || 'site/' + Date.now().toString(36);
-  Deluxe.data.put(key, { name: name, html: html }).then(function () {
-    ID = null; $('html').value = ''; $('name').value = ''; say('Deployed. Copy its link below.'); refresh();
-  }, function (e) { say(e.message || 'Could not save.', true); });
-};
 /* ---- Deluxe AI ---- */
-var CHAT = []; // [{role, content}], kept in the account as chat/main
+var CHAT = []; // [{role, content}], saved in the account as chat/main
 var PREFS = { provider: 'max', mcp: null }; // saved in the account as ai/prefs
 function savePrefs() { Deluxe.data.put('ai/prefs', PREFS); }
 function showPrefs() {
-  $('provider').value = PREFS.provider; 
+  $('provider').value = PREFS.provider;
   $('mcpUrl').value = PREFS.mcp ? PREFS.mcp.url : ''; $('mcpToken').value = PREFS.mcp ? PREFS.mcp.token || '' : '';
   $('mcpMsg').textContent = PREFS.mcp ? 'Connected' : '';
 }
-$('provider').onchange = function () { PREFS.provider = this.value; savePrefs(); showPrefs(); };
+$('provider').onchange = function () { PREFS.provider = this.value; savePrefs(); };
 $('mcpGo').onclick = function () {
   var url = $('mcpUrl').value.trim();
-  if (!/^https:\/\//.test(url)) { $('mcpMsg').textContent = 'The address must start with https://'; return; }
-  PREFS.mcp = { url: url, token: $('mcpToken').value.trim() }; savePrefs(); showPrefs(); $('mcpMsg').textContent = 'Connected. Ask something that needs it.';
+  if (!/^https:\/\//.test(url)) { toast('The address must start with https://', true); return; }
+  PREFS.mcp = { url: url, token: $('mcpToken').value.trim() }; savePrefs(); showPrefs(); toast('MCP server connected');
 };
-$('mcpOff').onclick = function () { PREFS.mcp = null; savePrefs(); showPrefs(); };
+$('mcpOff').onclick = function () { PREFS.mcp = null; savePrefs(); showPrefs(); toast('MCP server disconnected'); };
 function ask(body) {
   body.provider = PREFS.provider;
   if (PREFS.mcp && body.mode === 'chat') body.mcp = PREFS.mcp;
   return fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: JSON.stringify(body) })
     .then(function (r) { return r.json(); }).then(function (d) { if (d.error) throw new Error(d.error); return d; });
 }
-function busy(btn, label, work) {
-  var old = btn.textContent; btn.disabled = true; btn.textContent = label; say('');
-  return work.catch(function (e) { say(e.message, true); }).then(function () { btn.disabled = false; btn.textContent = old; });
-}
 function drawChat() {
-  $('chat').innerHTML = '';
-  CHAT.forEach(function (m) {
-    var d = document.createElement('div');
-    d.style.cssText = 'padding:8px 12px;border-radius:12px;white-space:pre-wrap;max-width:90%;' + (m.role === 'user' ? 'background:#2b2750;justify-self:end' : 'background:#0d0b1a;border:1px solid var(--line)');
-    d.textContent = m.content; $('chat').appendChild(d);
-  });
+  $('chat').replaceChildren(...CHAT.map(function (m) { return h('div', { class: 'msg ' + (m.role === 'user' ? 'user' : 'ai'), text: m.content }); }));
+  if (!CHAT.length) $('chat').replaceChildren(h('p', { class: 'muted', text: 'Try: “Make a landing page for a bakery” or “Explain how to roll back a deployment”.' }));
   $('chat').scrollTop = 1e9;
 }
-function loadChat() { Deluxe.data.get('chat/main').then(function (v) { CHAT = (v && v.messages) || []; drawChat(); }, function () {}); }
+function loadChat() { Deluxe.data.get('chat/main').then(function (v) { CHAT = (v && v.messages) || []; drawChat(); }, drawChat); }
 function saveChat() { CHAT = CHAT.slice(-40); drawChat(); Deluxe.data.put('chat/main', { messages: CHAT }); }
 $('send').onclick = function () {
   var t = $('prompt').value.trim(); if (!t) return;
   CHAT.push({ role: 'user', content: t }); $('prompt').value = ''; saveChat();
-  busy($('send'), 'Thinking…', ask({ mode: 'chat', messages: CHAT }).then(function (d) { CHAT.push({ role: 'assistant', content: d.reply + (d.used && d.used.length ? '\n\n🔧 Used: ' + d.used.join(', ') : '') }); saveChat(); }));
+  busy($('send'), 'Thinking…', ask({ mode: 'chat', messages: CHAT }).then(function (d) { CHAT.push({ role: 'assistant', content: d.reply + (d.used && d.used.length ? '\n\nUsed tools: ' + d.used.join(', ') : '') }); saveChat(); }));
 };
-$('prompt').onkeydown = function (e) { if (e.key === 'Enter') $('send').click(); };
+$('prompt').onkeydown = function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('send').click(); };
 $('clear').onclick = function () { CHAT = []; saveChat(); };
-function intoEditor(d, prompt) { $('html').value = d.html; if (!$('name').value) $('name').value = prompt.slice(0, 40); say('Done. Review it in the editor, then Deploy.'); $('deploy').scrollIntoView(); }
+function intoEditor(d, prompt) { $('html').value = d.html; if (!$('name').value) $('name').value = prompt.slice(0, 40); toast('Done. Review it in Quick share, then save.'); location.hash = '#share'; }
 $('gen').onclick = function () { var p = $('prompt').value; busy($('gen'), 'Building…', ask({ mode: 'site', prompt: p }).then(function (d) { intoEditor(d, p); })); };
 $('edit').onclick = function () { var p = $('prompt').value; busy($('edit'), 'Changing…', ask({ mode: 'edit', prompt: p, html: $('html').value }).then(function (d) { intoEditor(d, p); })); };
 $('img').onclick = function () {
   busy($('img'), 'Drawing…', ask({ mode: 'image', prompt: $('prompt').value }).then(function (d) {
-    var i = new Image(); i.src = d.image; i.style.cssText = 'max-width:100%;border-radius:12px'; i.alt = $('prompt').value;
-    var a = document.createElement('a'); a.href = d.image; a.target = '_blank'; a.rel = 'noopener'; a.download = 'deluxe-ai.png'; a.textContent = 'Open / download'; a.className = 'btn ghost';
-    $('out').replaceChildren(i, document.createElement('br'), a);
+    $('out').replaceChildren(h('img', { src: d.image, alt: $('prompt').value }), h('div', { style: 'margin-top:8px' }, h('a', { class: 'btn quiet sm', href: d.image, target: '_blank', rel: 'noopener', download: 'deluxe-ai.png', text: 'Open or download' })));
   }));
 };
 
-/* ---- Projects: GitHub push -> build (GitHub Actions) -> deploy -> live URL ---- */
-// The hosting Worker (wrangler.jsonc). Also set it in vercel.json so the dashboard can reach it.
-var WORKER = 'https://deluxe-workspace.deluxelordd.workers.dev';
-function papi(method, path, body) {
-  return fetch('/platform' + path, { method: method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: body && JSON.stringify(body) })
-    .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Failed'); return d; }); });
+/* ---- Quick share: the link carries the whole page ---- */
+var EDITING = null;
+// shortcut: the link carries the whole page (one HTML file, a few hundred KB at most); upgrade to server storage for bigger pages or links that follow edits.
+function shareLink(it) { return encodeSite(it.value.html).then(function (s) { return location.origin + '/view.html#' + s; }); }
+function loadSites() {
+  Deluxe.data.list({ prefix: 'site/', order: 'desc' }).then(function (items) {
+    $('list').replaceChildren(...(items.length ? items.map(function (it) {
+      var w = null;
+      return h('div', { class: 'site-row' }, h('b', { text: it.value.name }), h('div', { class: 'row' },
+        h('button', { class: 'sm', type: 'button', text: 'Open', onclick: function () { w = window.open('', '_blank'); shareLink(it).then(function (u) { if (w) w.location = u; }); } }),
+        h('button', { class: 'quiet sm', type: 'button', text: 'Copy link', onclick: function (e) { shareLink(it).then(function (u) { copy(u, e.target); }); } }),
+        h('button', { class: 'quiet sm', type: 'button', text: 'Edit', onclick: function () { EDITING = it.key; $('name').value = it.value.name; $('html').value = it.value.html; scrollTo({ top: 0 }); } }),
+        h('button', { class: 'danger sm', type: 'button', text: 'Delete', onclick: function () { if (confirm('Delete ' + it.value.name + '? Links you already shared keep working.')) Deluxe.data.remove(it.key).then(loadSites); } })));
+    }) : [h('span', { text: 'Nothing saved yet.' })]));
+  }, function (e) { $('list').textContent = e.message || 'Could not load your pages.'; });
 }
-function workflow(token) {
-  return 'name: Deploy to Deluxe Workspace\non: [push]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n' +
-    '      - run: if [ -f package.json ]; then (npm ci || npm install) && npm run build --if-present; fi\n' +
-    '      - run: curl -fsSL ' + location.origin + '/deploy.mjs -o "$RUNNER_TEMP/deploy.mjs" && node "$RUNNER_TEMP/deploy.mjs"\n        env:\n          DEPLOY_URL: ' + WORKER + '\n          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n';
-}
-function showSetup(name, token) {
-  $('setup').hidden = false;
-  $('setup').innerHTML = '<p><b>' + esc(name) + '</b> is ready. Shown once:</p><p>1. In your GitHub repo add a secret <code>DEPLOY_TOKEN</code> = <code>' + esc(token) + '</code></p><p>2. Add <code>.github/workflows/deploy.yml</code>:</p><textarea readonly style="min-height:200px">' + esc(workflow()) + '</textarea><p class="muted">Every push builds and deploys; the production branch goes live, other branches get a preview URL.</p>';
-}
-function projects() {
-  papi('GET', '/api/projects').then(function (d) {
-    $('plist').innerHTML = d.projects.length ? '' : 'No projects yet.';
-    d.projects.forEach(function (p) {
-      var box = document.createElement('div'); box.className = 'site'; box.style.display = 'block';
-      box.innerHTML = '<div class="row" style="margin:0;justify-content:space-between"><b>' + esc(p.name) + '</b><span class="row" style="margin:0"><a class="btn ghost" target="_blank" rel="noopener" href="' + esc(p.url) + '">Open</a></span></div><div class="deps muted"></div>';
-      var r = box.querySelector('.row .row');
-      [['New token', function () { papi('POST', '/api/projects/' + p.name + '/token').then(function (t) { showSetup(p.name, t.token); }); }],
-       ['Delete', function () { if (confirm('Delete ' + p.name + ' and all its deployments?')) papi('DELETE', '/api/projects/' + p.name).then(projects); }]
-      ].forEach(function (a) { var b = document.createElement('button'); b.className = 'ghost'; b.textContent = a[0]; b.onclick = a[1]; r.appendChild(b); });
-      $('plist').appendChild(box);
-      papi('GET', '/api/projects/' + p.name + '/deployments').then(function (x) {
-        var el = box.querySelector('.deps');
-        el.innerHTML = x.deployments.length ? '' : 'No deployments yet. Push to GitHub.';
-        x.deployments.forEach(function (dep) {
-          var line = document.createElement('div'); line.className = 'row';
-          line.innerHTML = '<span>' + (dep.production ? '🟢 Production' : '⚪') + ' · ' + esc(dep.branch) + ' · ' + esc(dep.sha.slice(0, 7)) + ' · ' + esc(dep.status) + ' · ' + new Date(dep.created_at).toLocaleString() + '</span>';
-          if (dep.status === 'ready') {
-            var o = document.createElement('a'); o.className = 'btn ghost'; o.target = '_blank'; o.rel = 'noopener'; o.href = dep.url; o.textContent = 'Preview'; line.appendChild(o);
-            if (!dep.production) { var b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Make production (rollback)'; b.onclick = function () { papi('POST', '/api/projects/' + p.name + '/promote', { deployment: dep.id }).then(projects); }; line.appendChild(b); }
-          }
-          el.appendChild(line);
-        });
-      });
-    });
-  }).catch(function (e) { $('plist').textContent = e.message; });
-}
-$('pcreate').onclick = function () {
-  papi('POST', '/api/projects', { name: $('pname').value.trim().toLowerCase(), branch: $('pbranch').value.trim() || 'main' })
-    .then(function (d) { $('pmsg').textContent = ''; $('pname').value = ''; showSetup(d.name, d.token); projects(); })
-    .catch(function (e) { $('pmsg').textContent = e.message; });
+$('file').onchange = function () { var f = this.files[0]; if (!f) return; f.text().then(function (t) { $('html').value = t; if (!$('name').value) $('name').value = f.name.replace(/\.html?$/i, ''); }); };
+$('save').onclick = function () {
+  var html = $('html').value.trim(), name = $('name').value.trim() || 'Untitled page';
+  if (!html) return toast('Add some HTML first.', true);
+  if (html.length > 500000) return toast('One file up to 500 KB, please.', true);
+  var key = EDITING || 'site/' + Date.now().toString(36);
+  busy($('save'), 'Saving…', Deluxe.data.put(key, { name: name, html: html }).then(function () {
+    EDITING = null; $('html').value = ''; $('name').value = ''; toast('Saved. Copy its link below.'); loadSites();
+  }));
 };
+drawChat();
 </script>
 </body>
 </html>

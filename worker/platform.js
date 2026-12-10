@@ -28,7 +28,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS project (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL UNIQUE, repo TEXT,
      prod_branch TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS deployment (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, branch TEXT, sha TEXT,
-     status TEXT NOT NULL, manifest TEXT NOT NULL, log TEXT, created_at INTEGER)`,
+     status TEXT NOT NULL, manifest TEXT NOT NULL, log TEXT, rules TEXT, created_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS alias (hostname TEXT PRIMARY KEY, deployment_id TEXT NOT NULL, project_id TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS blob (project_id TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (project_id, hash))`,
 ];
@@ -45,6 +45,28 @@ export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').r
 function cleanPath(p) {
   if (typeof p !== 'string' || !p || p.length > 300 || /[\\\0]/.test(p) || p.startsWith('/')) return null;
   return p.split('/').some((s) => s === '' || s === '.' || s === '..') ? null : p;
+}
+
+// A "_redirects" file in the output, one rule per line:  /from  /to  [status]   (status 301 default; 200 = rewrite, used only when no file matches)
+//   /old   /new   301        /blog/*   /posts/:splat   302        /*   /index.html   200   (single-page apps)
+export function parseRedirects(text) {
+  const rules = [];
+  for (const line of String(text || '').split('\n')) {
+    const [from, to, status = '301'] = line.trim().split(/\s+/);
+    if (!from || from.startsWith('#') || !from.startsWith('/') || !to || !/^(\/|https?:\/\/)/.test(to) || ![200, 301, 302, 307, 308].includes(Number(status))) continue;
+    rules.push({ from, to, status: Number(status) });
+    if (rules.length >= 200) break;
+  }
+  return rules;
+}
+function matchRule(rules, path, fileExists) {
+  for (const r of rules) {
+    let splat = '';
+    if (r.from.endsWith('/*')) { if (!path.startsWith(r.from.slice(0, -1))) continue; splat = path.slice(r.from.length - 1); } else if (r.from !== path) continue;
+    if (r.status === 200 && fileExists) continue;
+    return { to: r.to.replace(':splat', splat), status: r.status };
+  }
+  return null;
 }
 
 export class PlatformCore {
@@ -115,6 +137,10 @@ export class PlatformCore {
     if (path === '/api/projects' && method === 'GET') return this.listProjects(owner);
     if (path === '/api/projects' && method === 'POST') return this.createProject(owner, await request.json());
 
+    if ((m = /^\/api\/projects\/([a-z0-9-]+)\/deployments\/([0-9a-f]{8})\/log$/.exec(path)) && method === 'GET') {
+      const d = this.one(`SELECT d.log FROM deployment d JOIN project p ON p.id = d.project_id WHERE p.name = ? AND p.owner = ? AND d.id = ?`, m[1], owner.id, m[2]);
+      return d ? json(200, { log: d.log || '' }) : fail(404, 'No such deployment.');
+    }
     if ((m = /^\/api\/projects\/([a-z0-9-]+)(?:\/(token|deployments|promote))?$/.exec(path))) {
       const project = this.one(`SELECT * FROM project WHERE name = ? AND owner = ?`, m[1], owner.id);
       if (!project) return fail(404, 'No such project.');
@@ -202,7 +228,7 @@ export class PlatformCore {
     return json(200, { ok: true });
   }
 
-  finalize(project, id, body) {
+  async finalize(project, id, body) {
     const d = this.one(`SELECT * FROM deployment WHERE id = ? AND project_id = ?`, id, project.id);
     if (!d) return fail(404, 'No such deployment.');
     if (d.status !== 'queued') return fail(409, 'Already finished.');
@@ -213,7 +239,13 @@ export class PlatformCore {
       this.run(`UPDATE deployment SET status = 'error', log = ? WHERE id = ?`, log, id);
       return fail(400, 'Some files were not uploaded.', { missing });
     }
-    this.run(`UPDATE deployment SET status = 'ready', log = ? WHERE id = ?`, log, id);
+    const manifest = JSON.parse(d.manifest);
+    let rules = [];
+    if (manifest['_redirects'] && manifest['_redirects'].size <= 100000) {
+      const o = await this.env.FILES.get(`b/${project.id}/${manifest['_redirects'].hash}`);
+      if (o) rules = parseRedirects(await new Response(o.body).text());
+    }
+    this.run(`UPDATE deployment SET status = 'ready', log = ?, rules = ? WHERE id = ?`, log, JSON.stringify(rules), id);
     const hosts = [`${project.name}--${id}`, `${project.name}--git-${slug(d.branch)}`];
     if (d.branch === project.prod_branch) hosts.push(project.name);
     for (const h of hosts) this.run(`INSERT OR REPLACE INTO alias (hostname, deployment_id, project_id) VALUES (?, ?, ?)`, h, id, project.id);
@@ -240,15 +272,22 @@ export class PlatformCore {
 
   // shortcut: every site request goes through one Durable Object and R2, no CDN cache; put a cache in front when traffic grows.
   async serve(label, pathname, request) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
     const a = this.one(`SELECT deployment_id, project_id FROM alias WHERE hostname = ?`, label);
     if (!a) return new Response('No site here.', { status: 404 });
-    const manifest = JSON.parse(this.one(`SELECT manifest FROM deployment WHERE id = ?`, a.deployment_id).manifest);
+    const d = this.one(`SELECT manifest, rules FROM deployment WHERE id = ?`, a.deployment_id);
+    const manifest = JSON.parse(d.manifest);
     let p;
     try { p = decodeURIComponent(pathname).replace(/^\/+/, ''); } catch (e) { return new Response('Bad path', { status: 400 }); }
     if (p.split('/').includes('..') || p.includes('\0')) return new Response('Bad path', { status: 400 });
-    const dir = p === '' || p.endsWith('/');
-    const hit = (dir ? [p + 'index.html'] : [p, p + '.html', p + '/index.html']).find((c) => manifest[c]);
-    const entry = hit && manifest[hit];
+    const find = (q) => {
+      const hit = (q === '' || q.endsWith('/') ? [q + 'index.html'] : [q, q + '.html', q + '/index.html']).find((c) => manifest[c]);
+      return hit && manifest[hit];
+    };
+    let entry = find(p);
+    const rule = matchRule(JSON.parse(d.rules || '[]'), '/' + p, !!entry);
+    if (rule && rule.status !== 200) return new Response(null, { status: rule.status, headers: { Location: rule.to, 'Cache-Control': 'no-store' } });
+    if (rule && rule.to.startsWith('/')) entry = find(rule.to.replace(/^\/+/, '')) || entry;
     const notFound = !entry && manifest['404.html'];
     const file = entry || notFound;
     if (!file) return new Response('Not found', { status: 404 });
@@ -256,6 +295,6 @@ export class PlatformCore {
     if (entry && request.headers.get('if-none-match') === headers.ETag) return new Response(null, { status: 304, headers });
     const object = await this.env.FILES.get(`b/${a.project_id}/${file.hash}`);
     if (!object) return new Response('Missing file', { status: 500 });
-    return new Response(object.body, { status: entry ? 200 : 404, headers });
+    return new Response(request.method === 'HEAD' ? null : object.body, { status: entry ? 200 : 404, headers });
   }
 }

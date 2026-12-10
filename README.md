@@ -22,6 +22,26 @@ git push -> GitHub Actions builds (GitHub's isolated runner) -> deploy.mjs uploa
 2. Dashboard: import this repo on Vercel (no build). Put the Worker's address in `vercel.json` (rewrite) and `WORKER` in `index.html`. Set `AI_KEY` (a Max key) for the AI, and `CLAUDE_KEY` to offer Claude.
 3. The Vercel address must be in Deluxe Main's `worker/apps.js` (`workspace`).
 
+## Compared with Vercel
+
+| | Vercel | Workspace |
+|---|---|---|
+| Deploy from Git, every push | yes | yes (GitHub Actions builds, `deploy.mjs` uploads) |
+| Preview URL per branch and per deployment | yes | yes |
+| Production alias, instant rollback | yes | yes ("Make live") |
+| Build logs | yes | yes (Log button; sent from the Actions build) |
+| Redirects, SPA routing | `vercel.json` | `_redirects` file (301/302/307/308, `:splat`, 200 rewrites) |
+| Clean URLs (`/about` -> `about.html`), custom 404 | yes | yes |
+| Dotfiles never published | n/a | yes (`.env` etc. are skipped; `.well-known` is kept) |
+| AI that builds and edits sites, chat, MCP | v0 / AI SDK | Deluxe AI (Max or Claude, MCP for both) |
+| One-click page sharing | no | Quick share |
+| Env vars | yes | not needed for static sites: use GitHub secrets at build time |
+| Custom domains, automatic TLS | yes | no (needs Cloudflare for SaaS) |
+| Serverless / edge functions, cron | yes | no |
+| Image optimisation, analytics, firewall, KV/Blob | yes | no |
+| Teams, roles, SSO, deployment protection | yes | no (one owner per project) |
+| Frameworks with a server (Next.js SSR) | yes | no: static output only (`next export`, Vite, Astro static, plain HTML) |
+
 ## Not built yet
 
 Env vars, custom domains/TLS, serverless functions, redirects/headers config, password-protected previews, team roles, per-team rate limits (only: 20 projects/user, 2000 files, 25 MB/file, 200 MB/deployment).

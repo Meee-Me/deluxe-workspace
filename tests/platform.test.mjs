@@ -85,4 +85,21 @@ assert.equal((await api('DELETE', '/api/projects/shop', mine)).status, 200);
 assert.equal((await get('shop.sites.test'))[0], 404);
 assert.equal(R2.size, 0, 'deleting a project deletes its files');
 assert.equal(slug('Feature/Add_Login!!'), 'feature-add-login');
+
+// _redirects: redirects always apply, rewrites (200) only when no file matches; SPA fallback; splats
+const spa = await (await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'app' } })).json();
+await deploy(spa.token, 'main', { 'index.html': 'APP', 'old.html': 'OLD', '_redirects': '# comment\n/old /new 301\n/blog/* /posts/:splat 302\n/go https://example.com/x 307\n/*  /index.html  200\n/bad nope 301\n' });
+const redirected = await call('GET', 'app.sites.test', '/old');
+assert.equal(redirected.status, 301); assert.equal(redirected.headers.get('location'), '/new');
+assert.equal((await call('GET', 'app.sites.test', '/blog/a/b')).headers.get('location'), '/posts/a/b');
+assert.equal((await call('GET', 'app.sites.test', '/go')).headers.get('location'), 'https://example.com/x');
+assert.deepEqual((await get('app.sites.test', '/any/deep/route')).slice(0, 2), [200, 'APP'], 'SPA fallback');
+assert.equal((await get('app.sites.test', '/old.html'))[1], 'OLD', 'a real file beats a rewrite');
+assert.equal((await call('POST', 'app.sites.test', '/', { body: 'x' })).status, 405);
+assert.equal((await call('HEAD', 'app.sites.test', '/')).status, 200);
+// build log
+const logs = await (await api('GET', '/api/projects/app/deployments', { auth: 'Bearer alice' })).json();
+const lg = await (await api('GET', `/api/projects/app/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer alice' })).json();
+assert.equal(lg.log, 'ok');
+assert.equal((await api('GET', `/api/projects/app/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer bob' })).status, 404, 'logs are private to the owner');
 console.log('platform ok');
