@@ -8,7 +8,7 @@ export class Platform extends DurableObject {
     super(state, env);
     // "Whose Deluxe key is this?" is asked of Deluxe Main, the same way Deluxe Drive does.
     const verify = async (header) => {
-      const r = await fetch(`${env.MAIN_SITE || 'https://deluxe-main.vercel.app'}/api/auth/me`, { headers: { Authorization: header } }).catch(() => null);
+      const r = await fetch(`${env.MAIN_SITE || 'https://deluxemain.com'}/api/auth/me`, { headers: { Authorization: header } }).catch(() => null);
       return r && r.ok ? (await r.json()).user : null;
     };
     this.core = new PlatformCore(state.storage.sql, env, { verify });

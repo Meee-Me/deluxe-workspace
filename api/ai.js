@@ -10,7 +10,7 @@
 // Images need AI_IMAGE_URL (+ AI_IMAGE_KEY, AI_IMAGE_MODEL): Max and Claude make none.
 export const config = { maxDuration: 60 }; // a whole page can take longer than Vercel's 10 s default
 import { connect } from './_mcp.js';
-const MAIN = 'https://deluxe-main.vercel.app';
+const MAIN = 'https://deluxemain.com';
 const PAGE = 'Reply with ONE complete self-contained HTML document (inline CSS and JS, no external files, no markdown fences, no explanation). Make it modern, responsive and good-looking.';
 const SYSTEM = {
   chat: 'You are Deluxe AI, the assistant built into Deluxe Workspace, part of the Deluxe suite (Deluxe Drive, Docs, Mail, Meet, Convert, Translate and more). Help people build and deploy websites, fix their code, and write things. Be brief and practical. Never say which company or model you run on.',

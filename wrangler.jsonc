@@ -8,7 +8,7 @@
   // Create the bucket first:  npx wrangler r2 bucket create deluxe-workspace-files
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "deluxe-workspace-files" }],
   "vars": {
-    "MAIN_SITE": "https://deluxe-main.vercel.app",
+    "MAIN_SITE": "https://deluxemain.com",
     // Sites are served at <project>.<ROOT_DOMAIN>. Use a domain of its own (not one that has cookies or logins),
     // add a wildcard DNS record and a Workers route "*.<ROOT_DOMAIN>/*" to this Worker.
     "ROOT_DOMAIN": "sites.example.com"
