@@ -20,11 +20,13 @@ git push -> GitHub Actions builds (GitHub's isolated runner) -> deploy.mjs uploa
 
 1. **Hosting server** (`server/`): PocketBase (data and files) plus a small Node server, in one container (`server/Dockerfile`). Run it anywhere that keeps a disk, for example Fly.io, Railway or a VPS. Mount a persistent volume at `/pb/pb_data` and set `PB_EMAIL` + `PB_PASSWORD` (a PocketBase admin login you choose), `ROOT_DOMAIN` (deluxemain.com) and `MAIN_SITE`. Only port 8080 is public; PocketBase stays inside. The first start creates the collections from `server/pb_migrations`.
    ```
-   fly launch --dockerfile server/Dockerfile --no-deploy   # or: docker build -t workspace-server server
-   fly volumes create pb_data --size 10
-   fly secrets set PB_EMAIL=... PB_PASSWORD=...             # a password only you know
+   cd server
+   fly launch --copy-config --no-deploy          # uses server/fly.toml; change `app` if the name is taken
+   fly volumes create pb_data --size 10 --region iad
+   fly secrets set PB_EMAIL=you@example.com PB_PASSWORD=<a long password only you know>
    fly deploy
    ```
+   `HOSTING_URL` is then `https://<app>.fly.dev`. Keep it to one machine: the data is a single file on one volume.
    (Without Docker: run `pocketbase serve` with `--migrationsDir server/pb_migrations`, create the admin with `pocketbase superuser upsert`, then `PB_URL=... PB_EMAIL=... PB_PASSWORD=... node server/index.js`.)
 2. **Vercel**: import this repo (no build). Add the domains `deluxe-workspace.vercel.app` and `*.deluxemain.com` to the project. Environment variables: `HOSTING_URL` (the hosting server's address), `AI_KEY` (a Max key), and `CLAUDE_KEY` to offer Claude. Redeploy.
 3. The Vercel address must be in Deluxe Main's `worker/apps.js` (`workspace`).
