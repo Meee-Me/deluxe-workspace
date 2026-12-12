@@ -15,8 +15,22 @@
   ],
   "rewrites": [
     {
+      "source": "/platform/config",
+      "destination": "/api/platform?config=1"
+    },
+    {
       "source": "/platform/api/:path*",
-      "destination": "https://deluxe-workspace.deluxelordd.workers.dev/api/:path*"
+      "destination": "/api/platform?p=/api/:path*"
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "(?<site>[a-z0-9-]+)\\.deluxemain\\.com"
+        }
+      ],
+      "destination": "/api/site?p=/:path*"
     }
   ]
 }

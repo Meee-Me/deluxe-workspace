@@ -82,7 +82,7 @@
   .pfoot { margin-top:18px; display:flex; align-items:center; gap:8px; color:var(--mut); font-size:13px }
   .dot { width:8px; height:8px; border-radius:50%; background:var(--dim); flex:none }
   .dot.ready, .dot.live { background:var(--ok) } .dot.error { background:var(--err) } .dot.queued { background:var(--warn) }
-  .search { max-width:420px; flex:1 }
+  .search { max-width:420px; flex:1 } #count { margin-left:auto }
 
   /* project page */
   .back { color:var(--mut); display:inline-block; margin-bottom:16px }
@@ -156,6 +156,7 @@
   <section id="projects" data-view hidden>
     <div class="bar">
       <input id="search" class="search" type="search" placeholder="Search projects…" aria-label="Search projects">
+      <span id="count" class="mut"></span>
       <button id="newBtn" class="btn primary" type="button">Add New… Project</button>
     </div>
     <div id="plist" class="grid"></div>
@@ -209,7 +210,7 @@
         <label class="f">HTML<textarea id="html" rows="12" placeholder="Paste a page here (CSS and JS inline), choose a file, or make one with Deluxe AI."></textarea></label>
         <div class="row"><input id="file" type="file" accept=".html,.htm,text/html" aria-label="Choose an HTML file" style="width:auto;height:auto;padding:6px"><button id="save" class="btn primary" type="button">Save and get link</button></div>
       </div></div>
-      <div class="card"><div class="card-h"><h2>Your pages</h2></div><div id="list" class="card-b mut">Nothing saved yet.</div></div>
+      <div class="card"><div class="card-h row" style="justify-content:space-between"><h2>Your pages</h2><span id="pageCount" class="mut"></span></div><div id="list" class="card-b mut">Nothing saved yet.</div></div>
     </div>
   </section>
 </main>
@@ -229,8 +230,9 @@
 <script src="codec.js"></script>
 <script>
 var $ = function (id) { return document.getElementById(id); };
-// The hosting Worker (wrangler.jsonc). Also set it in vercel.json so this page can reach it.
-var WORKER = 'https://deluxe-workspace.deluxelordd.workers.dev';
+// Where the GitHub workflow deploys to: the hosting function's address, read from the server (HOSTING_URL on Vercel).
+var WORKER = ''; // the hosting function
+fetch('/platform/config').then(function (r) { return r.json(); }).then(function (d) { WORKER = d.deployUrl || ''; }, function () {});
 
 function h(tag, attrs) {
   var el = document.createElement(tag);
@@ -245,7 +247,7 @@ function ago(ms) { var s = Math.max(1, (Date.now() - ms) / 1000 | 0); return s <
 function busy(btn, label, work) { var old = btn.textContent; btn.disabled = true; btn.textContent = label; return work.catch(function (e) { toast(e.message, true); }).then(function () { btn.disabled = false; btn.textContent = old; }); }
 
 /* ---- routes: #projects, #project/<name>, #ai, #share ---- */
-var SIGNED = false, PROJECTS = [];
+var SIGNED = false, PROJECTS = [], LIMIT = 20, MAX_PAGES = 20, SITE_COUNT = 0; // the server enforces the project limit; the page limit is only enforced here
 function route() {
   var hash = (location.hash || '#projects').slice(1), parts = hash.split('/'), view = parts[0];
   if (!['projects', 'project', 'ai', 'share'].includes(view)) view = 'projects';
@@ -269,7 +271,7 @@ Deluxe.ready.then(function (user) {
 /* ---- hosting API: GitHub push -> build (GitHub Actions) -> deploy -> live URL ---- */
 function papi(method, path, body) {
   return fetch('/platform' + path, { method: method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: body && JSON.stringify(body) })
-    .then(function (r) { return r.json().catch(function () { throw new Error('Hosting is not connected yet. Deploy the hosting Worker (see the README), then reload.'); }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); },
+    .then(function (r) { return r.json().catch(function () { throw new Error('Hosting is not connected yet. Set up the hosting function (see the README), then reload.'); }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); },
       function () { throw new Error('Could not reach hosting. Check your connection.'); });
 }
 function workflow() {
@@ -304,6 +306,9 @@ function projectCard(p) {
   return card;
 }
 function drawProjects() {
+  var full = PROJECTS.length >= LIMIT;
+  $('count').textContent = PROJECTS.length + ' of ' + LIMIT + ' projects';
+  $('newBtn').disabled = full; $('newBtn').title = full ? 'You have ' + LIMIT + ' projects. Delete one to add another.' : '';
   var q = $('search').value.trim().toLowerCase(), list = PROJECTS.filter(function (p) { return p.name.includes(q); });
   $('plist').replaceChildren(...(list.length ? list.map(projectCard) : [h('div', { class: 'empty', style: 'grid-column:1/-1' },
     h('h2', { text: PROJECTS.length ? 'No matching projects' : 'No projects yet' }),
@@ -311,7 +316,7 @@ function drawProjects() {
     PROJECTS.length ? null : h('button', { class: 'btn primary', type: 'button', text: 'Add New… Project', onclick: function () { $('newBtn').click(); } }))]));
 }
 function loadProjects() {
-  return papi('GET', '/api/projects').then(function (d) { PROJECTS = d.projects; drawProjects(); route(); })
+  return papi('GET', '/api/projects').then(function (d) { PROJECTS = d.projects; LIMIT = d.limit || LIMIT; drawProjects(); route(); })
     .catch(function (e) { $('plist').replaceChildren(h('div', { class: 'notice', style: 'grid-column:1/-1', text: e.message })); });
 }
 $('search').oninput = drawProjects;
@@ -413,6 +418,7 @@ var EDITING = null;
 function shareLink(it) { return encodeSite(it.value.html).then(function (s) { return location.origin + '/view.html#' + s; }); }
 function loadSites() {
   Deluxe.data.list({ prefix: 'site/', order: 'desc' }).then(function (items) {
+    SITE_COUNT = items.length; $('pageCount').textContent = items.length + ' of ' + MAX_PAGES + ' pages';
     $('list').replaceChildren(...(items.length ? items.map(function (it) {
       return h('div', { class: 'site-row' }, h('b', { text: it.value.name }), h('div', { class: 'row' },
         h('button', { class: 'btn primary', type: 'button', text: 'Open', onclick: function () { var w = window.open('', '_blank'); shareLink(it).then(function (u) { if (w) w.location = u; }); } }),
@@ -427,6 +433,7 @@ $('save').onclick = function () {
   var html = $('html').value.trim(), name = $('name').value.trim() || 'Untitled page';
   if (!html) return toast('Add some HTML first.', true);
   if (html.length > 500000) return toast('One file up to 500 KB, please.', true);
+  if (!EDITING && SITE_COUNT >= MAX_PAGES) return toast('You have ' + MAX_PAGES + ' pages, the most allowed. Delete one to save another.', true);
   var key = EDITING || 'site/' + Date.now().toString(36);
   busy($('save'), 'Saving…', Deluxe.data.put(key, { name: name, html: html }).then(function () {
     EDITING = null; $('html').value = ''; $('name').value = ''; toast('Saved. Copy its link below.'); loadSites();

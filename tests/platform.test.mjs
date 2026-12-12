@@ -1,19 +1,15 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
-import { PlatformCore, slug } from '../worker/platform.js';
+import { PlatformCore, slug } from '../server/platform.js';
+import { PocketBaseDb, PocketBaseFiles } from '../server/pocketbase.js';
+import { startPb } from './pb.mjs';
 
-const db = new DatabaseSync(':memory:');
-const sql = { exec(q, ...p) { const s = db.prepare(q); if (/^\s*(select|with)/i.test(q)) { const rows = s.all(...p); return { toArray: () => rows }; } s.run(...p); return { toArray: () => [] }; } };
-const R2 = new Map();
-const FILES = {
-  async put(k, b) { R2.set(k, new Uint8Array(b)); },
-  async get(k) { const b = R2.get(k); return b && { body: new Response(b).body }; },
-  async delete(ks) { for (const k of ks) R2.delete(k); },
-  async list({ prefix }) { return { objects: [...R2.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })), truncated: false }; },
-};
-const USERS = { 'Bearer alice': { id: 'a' }, 'Bearer bob': { id: 'b' } };
-const core = new PlatformCore(sql, { FILES, ROOT_DOMAIN: 'sites.test' }, { verify: async (h) => USERS[h] || null });
+// Runs against a real PocketBase: set PB_BIN to its binary (https://pocketbase.io/docs/). Without it this test is skipped.
+const pbRun = await startPb();
+if (!pbRun) { console.log('platform SKIPPED (set PB_BIN to a PocketBase binary)'); process.exit(0); }
+const FILES = new PocketBaseFiles(pbRun.pb);
+const USERS = { 'Bearer alice': { id: 'a' }, 'Bearer bob': { id: 'b' }, 'Bearer carol': { id: 'c' } };
+const core = new PlatformCore(new PocketBaseDb(pbRun.pb), FILES, { ROOT_DOMAIN: 'sites.test' }, { verify: async (h) => USERS[h] || null });
 
 const call = (method, host, path, { auth, body } = {}) => core.handle(new Request(`https://${host}${path}`, {
   method, headers: { ...(auth ? { Authorization: auth } : {}) }, body: body === undefined ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body),
@@ -29,9 +25,20 @@ async function deploy(token, branch, site) {
   return [d, await (await api('POST', `/api/deploy/${d.id}/finalize`, { auth: 'Bearer ' + token, body: { log: 'ok' } })).json()];
 }
 
+// 20 projects per person, no more
+for (let i = 1; i <= 20; i++) assert.equal((await api('POST', '/api/projects', { auth: 'Bearer carol', body: { name: 'p' + String(i).padStart(2, '0') } })).status, 201);
+assert.equal((await api('POST', '/api/projects', { auth: 'Bearer carol', body: { name: 'p21' } })).status, 429);
+assert.equal((await (await api('GET', '/api/projects', { auth: 'Bearer carol' })).json()).limit, 20);
+assert.equal((await api('POST', '/api/projects', { auth: 'Bearer bob', body: { name: 'bobs' } })).status, 201, 'the limit is per person');
+assert.equal((await api('DELETE', '/api/projects/p20', { auth: 'Bearer carol' })).status, 200);
+assert.equal((await api('POST', '/api/projects', { auth: 'Bearer carol', body: { name: 'p21' } })).status, 201, 'deleting makes room');
+
 // projects: sign-in required, names validated, unique
 assert.equal((await api('GET', '/api/projects')).status, 401);
 assert.equal((await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'a--b' } })).status, 400);
+for (const n of ['www', 'mail', 'workspace', 'api']) assert.equal((await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: n } })).status, 409, n + ' is reserved');
+// the visitor's hostname may arrive in X-Site-Host (from the Vercel proxy)
+assert.equal((await core.handle(new Request('https://worker.example/x', { headers: { 'x-site-host': 'nothing.sites.test' } }))).status, 404);
 const made = await (await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'shop' } })).json();
 assert.match(made.token, /^dpl_[0-9a-f]{64}$/);
 assert.equal((await api('POST', '/api/projects', { auth: 'Bearer bob', body: { name: 'shop' } })).status, 409);
@@ -83,23 +90,27 @@ assert.equal((await api('POST', '/api/deploy', { auth: 'Bearer ' + made.token, b
 assert.notEqual(t2, made.token);
 assert.equal((await api('DELETE', '/api/projects/shop', mine)).status, 200);
 assert.equal((await get('shop.sites.test'))[0], 404);
-assert.equal(R2.size, 0, 'deleting a project deletes its files');
+assert.equal((await pbRun.pb.all('files', "project='shop'")).length, 0, 'deleting a project deletes its files');
+assert.equal((await pbRun.pb.all('deployments', "project='shop'")).length + (await pbRun.pb.all('projects', "name='shop'")).length, 0, 'and its records');
+assert.equal((await pbRun.pb.all('aliases', "project='shop'")).length, 0, 'and its addresses');
+assert.equal((await api('POST', '/api/projects', { auth: 'Bearer bob', body: { name: 'shop' } })).status, 201, 'a deleted name can be used again');
 assert.equal(slug('Feature/Add_Login!!'), 'feature-add-login');
 
 // _redirects: redirects always apply, rewrites (200) only when no file matches; SPA fallback; splats
-const spa = await (await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'app' } })).json();
+const spa = await (await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'spaapp' } })).json();
 await deploy(spa.token, 'main', { 'index.html': 'APP', 'old.html': 'OLD', '_redirects': '# comment\n/old /new 301\n/blog/* /posts/:splat 302\n/go https://example.com/x 307\n/*  /index.html  200\n/bad nope 301\n' });
-const redirected = await call('GET', 'app.sites.test', '/old');
+const redirected = await call('GET', 'spaapp.sites.test', '/old');
 assert.equal(redirected.status, 301); assert.equal(redirected.headers.get('location'), '/new');
-assert.equal((await call('GET', 'app.sites.test', '/blog/a/b')).headers.get('location'), '/posts/a/b');
-assert.equal((await call('GET', 'app.sites.test', '/go')).headers.get('location'), 'https://example.com/x');
-assert.deepEqual((await get('app.sites.test', '/any/deep/route')).slice(0, 2), [200, 'APP'], 'SPA fallback');
-assert.equal((await get('app.sites.test', '/old.html'))[1], 'OLD', 'a real file beats a rewrite');
-assert.equal((await call('POST', 'app.sites.test', '/', { body: 'x' })).status, 405);
-assert.equal((await call('HEAD', 'app.sites.test', '/')).status, 200);
+assert.equal((await call('GET', 'spaapp.sites.test', '/blog/a/b')).headers.get('location'), '/posts/a/b');
+assert.equal((await call('GET', 'spaapp.sites.test', '/go')).headers.get('location'), 'https://example.com/x');
+assert.deepEqual((await get('spaapp.sites.test', '/any/deep/route')).slice(0, 2), [200, 'APP'], 'SPA fallback');
+assert.equal((await get('spaapp.sites.test', '/old.html'))[1], 'OLD', 'a real file beats a rewrite');
+assert.equal((await call('POST', 'spaapp.sites.test', '/', { body: 'x' })).status, 405);
+assert.equal((await call('HEAD', 'spaapp.sites.test', '/')).status, 200);
 // build log
-const logs = await (await api('GET', '/api/projects/app/deployments', { auth: 'Bearer alice' })).json();
-const lg = await (await api('GET', `/api/projects/app/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer alice' })).json();
+const logs = await (await api('GET', '/api/projects/spaapp/deployments', { auth: 'Bearer alice' })).json();
+const lg = await (await api('GET', `/api/projects/spaapp/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer alice' })).json();
 assert.equal(lg.log, 'ok');
-assert.equal((await api('GET', `/api/projects/app/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer bob' })).status, 404, 'logs are private to the owner');
+assert.equal((await api('GET', `/api/projects/spaapp/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer bob' })).status, 404, 'logs are private to the owner');
+pbRun.stop();
 console.log('platform ok');
