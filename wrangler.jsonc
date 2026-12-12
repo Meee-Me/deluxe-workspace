@@ -3,6 +3,7 @@
   "name": "deluxe-workspace",
   "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
+  "routes": [{ "pattern": "workspace.deluxemain.com", "custom_domain": true }],
   "durable_objects": { "bindings": [{ "name": "PLATFORM", "class_name": "Platform" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Platform"] }],
   // Create the bucket first:  npx wrangler r2 bucket create deluxe-workspace-files
