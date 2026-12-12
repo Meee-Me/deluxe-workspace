@@ -3,7 +3,7 @@
 //
 // Two providers, picked per request:
 //   max (default)  Max AI, or any OpenAI-compatible API.  Env: AI_KEY (a Max key), AI_URL, AI_MODEL (chat), AI_SITE_MODEL (sites).
-//                  Defaults: AI_URL=https://learning-ai-lilac.vercel.app/api/v1, models max-sonnet / max-code.
+//                  Defaults: AI_URL=https://max.deluxemain.com/api/v1, models max-sonnet / max-code.
 //   claude         Anthropic's API. Anthropic itself connects to the user's MCP server.
 //                  Env: CLAUDE_KEY, CLAUDE_MODEL (default claude-sonnet-5-5), CLAUDE_MCP_BETA.
 // MCP works with every AI in Chat: Claude connects itself; for Max we connect (api/_mcp.js) and let it ask for tools in JSON.
@@ -33,7 +33,7 @@ const asToolCall = (t) => {
 
 // Max / OpenAI-compatible: { text }
 async function viaMax(mode, system, messages) {
-  const base = (process.env.AI_URL || 'https://learning-ai-lilac.vercel.app/api/v1').replace(/\/+$/, '');
+  const base = (process.env.AI_URL || 'https://max.deluxemain.com/api/v1').replace(/\/+$/, '');
   const model = (mode === 'chat' ? process.env.AI_MODEL || 'max-sonnet' : process.env.AI_SITE_MODEL || process.env.AI_MODEL || 'max-code');
   const d = await post(base + '/chat/completions', { Authorization: `Bearer ${process.env.AI_KEY}` },
     { model, max_tokens: 12000, messages: [{ role: 'system', content: system }, ...messages] });
