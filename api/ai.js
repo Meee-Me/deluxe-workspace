@@ -16,6 +16,7 @@ const SYSTEM = {
   chat: 'You are Deluxe AI, the assistant built into Deluxe Workspace, part of the Deluxe suite (Deluxe Drive, Docs, Mail, Meet, Convert, Translate and more). Help people build and deploy websites, fix their code, and write things. Be brief and practical. Never say which company or model you run on.',
   site: 'You are Deluxe AI. You build websites. ' + PAGE,
   edit: 'You are Deluxe AI. You change an existing website exactly as asked and keep everything else. ' + PAGE,
+  art: 'You are Max Art. You make pictures as SVG. Reply with ONE complete <svg> element (with a viewBox, no external files, no scripts, no markdown fences, no explanation). Make it beautiful: considered colours, shapes and composition.',
 };
 
 const clip = (s, n) => String(s || '').slice(0, n);
@@ -63,9 +64,11 @@ export default async function handler(req, res) {
   if (!me || !me.ok) return res.status(401).json({ error: 'Sign in with Deluxe Main to use Deluxe AI.' });
 
   const b = req.body || {};
-  const mode = ['chat', 'site', 'edit', 'image'].includes(b.mode) ? b.mode : 'site';
+  const mode = ['chat', 'site', 'edit', 'image', 'art'].includes(b.mode) ? b.mode : 'site';
   const claude = b.provider === 'claude';
   const prompt = clip(b.prompt, 4000).trim();
+  const persona = mode === 'chat' ? clip(b.system, 4000).trim() : ''; // a custom AI someone made: their own instructions
+  const sys = persona || SYSTEM[mode];
 
   if (mode === 'image') {
     const base = (process.env.AI_IMAGE_URL || '').replace(/\/+$/, '');
@@ -88,7 +91,7 @@ export default async function handler(req, res) {
       .filter((m) => m && (m.role === 'user' || m.role === 'assistant')).map((m) => ({ role: m.role, content: clip(m.content, 4000) }));
     if (!messages.length || messages[messages.length - 1].role !== 'user') return res.status(400).json({ error: 'Say something first.' });
   } else {
-    if (!prompt) return res.status(400).json({ error: 'Describe the site you want.' });
+    if (!prompt) return res.status(400).json({ error: mode === 'art' ? 'Describe the picture.' : 'Describe the site you want.' });
     const html = clip(b.html, 200000);
     if (mode === 'edit' && !html.trim()) return res.status(400).json({ error: 'Put the page you want changed in the editor first.' });
     messages = [{ role: 'user', content: mode === 'edit' ? `Current page:\n${html}\n\nChange: ${prompt}` : prompt }];
@@ -101,13 +104,13 @@ export default async function handler(req, res) {
   const mcp = url ? { url, token: clip(b.mcp.token, 2000).trim() } : null;
 
   let text, used = [];
-  if (claude) ({ text, used } = await viaClaude(SYSTEM[mode], messages, mcp));
-  else if (!mcp) ({ text } = await viaMax(mode, SYSTEM[mode], messages));
+  if (claude) ({ text, used } = await viaClaude(sys, messages, mcp));
+  else if (!mcp) ({ text } = await viaMax(mode, sys, messages));
   else {
     let server;
     try { server = await connect(mcp.url, mcp.token); } catch (e) { return res.status(400).json({ error: e.message }); }
     const names = new Set(server.tools.map((t) => t.name));
-    const system = SYSTEM[mode] + TOOL_HELP(server.tools);
+    const system = sys + TOOL_HELP(server.tools);
     for (let i = 0; ; i++) {
       ({ text } = await viaMax(mode, system, messages));
       const call = i < 4 && text && asToolCall(text);
@@ -119,6 +122,7 @@ export default async function handler(req, res) {
   }
   if (!text) return res.status(502).json({ error: mcp ? 'Claude did not answer. Check the MCP server address and token.' : 'Deluxe AI did not answer. Try again.' });
   if (mode === 'chat') return res.status(200).json({ reply: String(text), used });
+  if (mode === 'art') { const svg = /<svg[\s\S]*<\/svg>/i.exec(String(text)); return svg ? res.status(200).json({ svg: svg[0] }) : res.status(502).json({ error: 'Max Art did not return a picture. Try again.' }); }
   const html = stripFences(text);
   return /<html|<!doctype/i.test(html) ? res.status(200).json({ html }) : res.status(502).json({ error: 'Deluxe AI did not return a page. Try again.' });
 }

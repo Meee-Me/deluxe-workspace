@@ -85,6 +85,17 @@ for (const url of ['https://127.0.0.1/mcp', 'https://10.0.0.5/mcp', 'https://192
 assert.equal(seen.length, before, 'private addresses are never fetched');
 assert.equal((await call({ mode: 'site', prompt: 'x', mcp: { url: 'https://93.184.216.34/mcp' } })).status, 400, 'MCP is Chat only');
 
+// Max Art: one SVG back, never a page; a custom AI's own instructions replace the default
+script = ['Here you go:\n```svg\n<svg viewBox="0 0 10 10"><circle r="3"/></svg>\n```'];
+assert.match((await call({ mode: 'art', prompt: 'a moon' })).body.svg, /^<svg[\s\S]*<\/svg>$/);
+assert.equal(last().body.messages[0].content.includes('Max Art'), true);
+assert.equal((await call({ mode: 'art', prompt: '' })).status, 400);
+script = ['no picture'];
+assert.equal((await call({ mode: 'art', prompt: 'a moon' })).status, 502);
+script = ['Arr!'];
+assert.equal((await call({ mode: 'chat', messages: hi, system: 'You are Captain Pirate.' })).body.reply, 'Arr!');
+assert.equal(last().body.messages[0].content, 'You are Captain Pirate.');
+
 // images need their own provider
 assert.equal((await call({ mode: 'image', prompt: 'gem' })).status, 503);
 process.env.AI_IMAGE_URL = 'https://img.test/v1';

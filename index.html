@@ -116,6 +116,17 @@
   .site-row { display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 0; border-top:1px solid var(--line) }
   .site-row:first-child { border-top:0 }
 
+  /* editor, art, floating Max */
+  .studio { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px } @media (max-width:860px) { .studio { grid-template-columns:minmax(0,1fr) } }
+  #vframe { width:100%; aspect-ratio:16/9; border:1px solid var(--line); border-radius:8px; background:#000; display:block }
+  #vcode, #edText { font:13px/1.5 var(--mono); tab-size:2 }
+  input[type=range] { width:100%; padding:0; height:24px; accent-color:var(--text) }
+  .thumbs { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px }
+  .thumbs img, #artOut img { width:100%; border:1px solid var(--line); border-radius:8px; background:#fff; display:block }
+  .thumbs figure { margin:0; font-size:12px; color:var(--mut); overflow-wrap:anywhere }
+  #maxFab { position:fixed; right:16px; bottom:16px; z-index:40; border-radius:999px; height:44px; padding:0 18px; box-shadow:0 4px 20px rgba(0,0,0,.6) }
+  #maxBox { position:fixed; right:16px; bottom:70px; z-index:40; width:min(380px,94vw); max-height:70vh; display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line2); border-radius:12px; box-shadow:0 8px 40px rgba(0,0,0,.7) }
+  #maxBox .chat { padding:12px; max-height:none; flex:1; min-height:120px }
   dialog { background:var(--card); color:var(--text); border:1px solid var(--line2); border-radius:12px; padding:24px; width:min(480px,94vw) }
   dialog.wide { width:min(800px,94vw) }
   dialog::backdrop { background:rgba(0,0,0,.7) }
@@ -134,6 +145,8 @@
   </div>
   <nav id="tabs" class="tabs" aria-label="Sections" hidden>
     <a href="#projects" data-tab="projects">Code</a>
+    <a href="#video" data-tab="video">Editor</a>
+    <a href="#art" data-tab="art">Max Art</a>
     <a href="#ai" data-tab="ai">Deluxe AI</a>
     <a href="#share" data-tab="share">Quick share</a>
   </nav>
@@ -181,6 +194,44 @@
     </div>
   </section>
 
+  <!-- code video editor -->
+  <section id="video" data-view hidden>
+    <div class="bar"><div><h1>Editor</h1><p class="mut">Make a video with code. Your scene runs in a safe sandbox, and you can import libraries you published.</p></div></div>
+    <div class="studio">
+      <div class="stack">
+        <iframe id="vframe" title="Video preview" sandbox="allow-scripts"></iframe>
+        <div class="row"><button id="vPlay" class="btn primary" type="button">Play</button><input id="vSeek" type="range" min="0" max="1000" value="0" aria-label="Time" style="flex:1"><span id="vTime" class="mono mut">0.0s</span></div>
+        <div class="row">
+          <label class="mut row">Size <select id="vSize"><option value="960x540">960×540</option><option value="1280x720">1280×720</option><option value="540x960">540×960 (vertical)</option><option value="720x720">720×720</option></select></label>
+          <label class="mut row">Seconds <input id="vDur" type="number" min="1" max="60" value="6" style="width:70px"></label>
+          <button id="vExport" class="btn" type="button">Export video</button>
+        </div>
+        <div id="vMsg" class="mut"></div>
+      </div>
+      <div class="stack">
+        <div class="row"><input id="vAsk" placeholder="Describe the video and Max writes the code" maxlength="500" style="flex:1;min-width:200px" aria-label="Describe the video"><button id="vGo" class="btn primary" type="button">Ask Max</button></div>
+        <textarea id="vcode" rows="18" spellcheck="false" aria-label="Scene code"></textarea>
+        <p class="mut">Export a function <code class="inl">draw(ctx, t, w, h)</code>: <code class="inl">t</code> is seconds. Optional <code class="inl">export async function setup()</code> runs first.</p>
+        <div class="row"><button id="vRun" class="btn" type="button">Run</button>
+          <select id="vRepo" aria-label="Repository"></select><input id="vPath" value="video/scene.js" aria-label="File in the repository" style="width:150px"><button id="vLoad" class="btn" type="button">Open</button><button id="vSave" class="btn" type="button">Save</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Max Art -->
+  <section id="art" data-view hidden>
+    <div class="bar"><div><h1>Max Art</h1><p class="mut">Describe a picture and Max draws it as an SVG file. Save it to your repositories, or download it.</p></div></div>
+    <div class="studio">
+      <div class="stack">
+        <textarea id="artPrompt" rows="4" maxlength="1000" aria-label="Describe the picture" placeholder="A fox under a neon moon, flat style"></textarea>
+        <div class="row"><select id="artStyle" aria-label="Style"><option value="">Any style</option><option value="flat vector illustration">Flat</option><option value="neon glow on dark background">Neon</option><option value="minimal line art">Line art</option><option value="pixel art made of squares">Pixel</option><option value="soft gradients, dreamy">Soft gradients</option></select><button id="artGo" class="btn primary" type="button">Make art</button></div>
+        <div id="artOut"></div>
+        <div id="artSave" class="row" hidden><input id="artName" value="picture.svg" aria-label="File name" style="width:160px"><button id="artKeep" class="btn" type="button">Save to “max-art”</button><button id="artDl" class="btn" type="button">Download</button></div>
+      </div>
+      <div class="card"><div class="card-h"><h2>Your art</h2></div><div id="gallery" class="card-b mut">Nothing saved yet.</div></div>
+    </div>
+  </section>
+
   <!-- AI -->
   <section id="ai" data-view hidden>
     <div class="bar"><div><h1>Deluxe AI</h1><p class="mut">Ask anything, or have it make a site and put it in Quick share.</p></div><button id="clear" class="btn" type="button">Clear chat</button></div>
@@ -193,7 +244,8 @@
           <button id="gen" class="btn" type="button">Make a site</button>
           <button id="edit" class="btn" type="button">Change the site in Quick share</button>
           <button id="img" class="btn" type="button">Make an image</button>
-          <label class="mut row" style="margin-left:auto">AI <select id="provider"><option value="max">Max AI</option><option value="claude">Claude</option></select></label>
+          <label class="mut row" style="margin-left:auto">Who <select id="persona" aria-label="Which AI"></select></label><button id="aiNew" class="btn" type="button">Make an AI</button><button id="aiDel" class="btn ghost-danger" type="button" hidden>Delete this AI</button>
+          <label class="mut row">Model <select id="provider"><option value="max">Max AI</option><option value="claude">Claude</option></select></label>
         </div>
         <details><summary>Connect an MCP server</summary>
           <div class="tools">
@@ -236,6 +288,16 @@
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="impCancel">Cancel</button><button type="submit" class="btn primary" id="impGo">Import</button></div>
   </form>
 </dialog>
+<dialog id="aiDlg">
+  <form id="aiForm" method="dialog" class="stack" style="gap:16px">
+    <div><h2>Make an AI</h2><p class="mut">Give it a name and tell it who to be. It runs on Max and shows up in the “Who” list in Deluxe AI.</p></div>
+    <label class="f">Name<input id="aiName" required maxlength="40" placeholder="Homework buddy" autocomplete="off"></label>
+    <label class="f">Instructions<textarea id="aiRules" required rows="6" maxlength="3000" placeholder="You are a patient tutor. Explain step by step and ask one question at the end."></textarea></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="aiCancel">Cancel</button><button type="submit" class="btn primary">Create</button></div>
+  </form>
+</dialog>
+<button id="maxFab" class="btn primary" type="button" hidden aria-expanded="false">Ask Max</button>
+<div id="maxBox" hidden><div id="maxLog" class="chat" aria-live="polite"></div><div class="row" style="padding:0 12px 12px"><input id="maxIn" placeholder="Ask Max anything" maxlength="1000" style="flex:1" aria-label="Ask Max"><button id="maxSend" class="btn primary" type="button">Send</button></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://deluxemain.com/deluxe.js" data-app="workspace"></script>
@@ -259,11 +321,14 @@ function busy(btn, label, work) { var old = btn.textContent; btn.disabled = true
 var SIGNED = false, PROJECTS = [], LIMIT = 20, MAX_PAGES = 20, SITE_COUNT = 0; // the server enforces the repository limit; the page limit is only enforced here
 function route() {
   var hash = (location.hash || '#projects').slice(1), parts = hash.split('/'), view = parts[0];
-  if (!['projects', 'project', 'ai', 'share'].includes(view)) view = 'projects';
+  if (!['projects', 'project', 'video', 'art', 'ai', 'share'].includes(view)) view = 'projects';
   document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = !(SIGNED && s.id === view); });
   var tab = view === 'project' ? 'projects' : view;
   document.querySelectorAll('#tabs a').forEach(function (a) { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (SIGNED && view === 'project') showProject(decodeURIComponent(parts[1] || ''));
+  if (SIGNED && view === 'video') { initVideo(); fillRepos(); }
+  if (SIGNED && view === 'art') loadGallery();
+  $('maxFab').hidden = !SIGNED;
 }
 addEventListener('hashchange', route);
 
@@ -273,7 +338,7 @@ Deluxe.ready.then(function (user) {
   SIGNED = !!user;
   $('landing').hidden = SIGNED; $('tabs').hidden = !SIGNED;
   if (!user) return route();
-  route(); loadProjects(); loadSites(); loadChat();
+  route(); loadProjects(); loadSites(); loadChat(); loadMine();
   Deluxe.data.get('ai/prefs').then(function (v) { if (v) { PREFS = v; showPrefs(); } }, function () {});
 });
 
@@ -402,6 +467,121 @@ $('delBtn').onclick = function () {
     rapi({ action: 'remove', name: CURRENT }).then(function () { toast('Deleted'); location.hash = '#projects'; return loadProjects(); }).catch(function (e) { toast(e.message, true); });
 };
 
+
+/* ---- make an AI: custom assistants saved in the account (ai/mine), run on Max ---- */
+var MINE = [];
+function drawPersonas() {
+  $('persona').replaceChildren(h('option', { value: '', text: 'Deluxe AI' }), ...MINE.map(function (a) { return h('option', { value: a.id, text: a.name }); }));
+  if (!MINE.some(function (a) { return a.id === PREFS.persona; })) PREFS.persona = '';
+  $('persona').value = PREFS.persona || ''; $('aiDel').hidden = !PREFS.persona;
+}
+function loadMine() { Deluxe.data.get('ai/mine').then(function (v) { MINE = Array.isArray(v) ? v : []; drawPersonas(); }, function () {}); }
+$('persona').onchange = function () { PREFS.persona = this.value; savePrefs(); drawPersonas(); };
+$('aiNew').onclick = function () { if (MINE.length >= 20) return toast('You can make up to 20 AIs.', true); $('aiDlg').showModal(); $('aiName').focus(); };
+$('aiCancel').onclick = function () { $('aiDlg').close(); };
+$('aiForm').onsubmit = function (e) {
+  e.preventDefault();
+  var a = { id: Date.now().toString(36), name: $('aiName').value.trim(), rules: $('aiRules').value.trim() };
+  MINE.push(a); Deluxe.data.put('ai/mine', MINE); PREFS.persona = a.id; savePrefs(); drawPersonas();
+  $('aiName').value = ''; $('aiRules').value = ''; $('aiDlg').close(); toast(a.name + ' is ready. Chat with it below.');
+};
+$('aiDel').onclick = function () {
+  if (!PREFS.persona || !confirm('Delete this AI?')) return;
+  MINE = MINE.filter(function (a) { return a.id !== PREFS.persona; }); Deluxe.data.put('ai/mine', MINE); PREFS.persona = ''; savePrefs(); drawPersonas();
+};
+
+/* ---- Max in every tab: a small chat that always uses Max ---- */
+var MINI = [];
+$('maxFab').onclick = function () { var open = $('maxBox').hidden; $('maxBox').hidden = !open; this.setAttribute('aria-expanded', open); if (open) $('maxIn').focus(); };
+function drawMini() { $('maxLog').replaceChildren(...(MINI.length ? MINI.map(function (m) { return h('div', { class: 'msg ' + (m.role === 'user' ? 'user' : 'ai'), text: m.content }); }) : [h('p', { class: 'mut', text: 'Hi, I am Max. Ask me about anything you are working on.' })])); $('maxLog').scrollTop = 1e9; }
+$('maxSend').onclick = function () {
+  var t = $('maxIn').value.trim(); if (!t) return;
+  MINI.push({ role: 'user', content: t }); MINI = MINI.slice(-12); $('maxIn').value = ''; drawMini();
+  var where = (location.hash || '#projects').slice(1).split('/').join(' ');
+  busy($('maxSend'), '…', ask({ mode: 'chat', provider: 'max', persona: false, system: 'You are Max, the AI inside Deluxe Workspace (a code home with repositories, a code video editor, Max Art and Deluxe AI). The person is on the "' + where + '" page. Be brief and practical.', messages: MINI })
+    .then(function (d) { MINI.push({ role: 'assistant', content: d.reply }); drawMini(); }, function (e) { MINI.pop(); drawMini(); throw e; }));
+};
+$('maxIn').onkeydown = function (e) { if (e.key === 'Enter') $('maxSend').click(); };
+drawMini();
+
+/* ---- Max Art ---- */
+var ART = null;
+$('artGo').onclick = function () {
+  var p = $('artPrompt').value.trim(), st = $('artStyle').value;
+  busy($('artGo'), 'Drawing…', ask({ mode: 'art', provider: 'max', prompt: p + (st ? '. Style: ' + st : '') }).then(function (d) {
+    ART = d.svg; $('artOut').replaceChildren(h('img', { alt: p, src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg) })); // an <img>: an SVG's scripts never run there
+    $('artSave').hidden = false; $('artName').value = (p.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'picture') + '.svg';
+  }));
+};
+$('artDl').onclick = function () { var a = h('a', { href: URL.createObjectURL(new Blob([ART], { type: 'image/svg+xml' })), download: $('artName').value }); a.click(); };
+function ensureRepo(name, desc) { return rapi({ action: 'list' }).then(function (d) { return d.repos.some(function (r) { return r.name === name; }) ? null : rapi({ action: 'create', name: name, desc: desc }); }); }
+$('artKeep').onclick = function () {
+  var name = $('artName').value.trim() || 'picture.svg', c = {}; c[name] = { text: ART };
+  busy($('artKeep'), 'Saving…', ensureRepo('max-art', 'Pictures made with Max Art').then(function () { return rapi({ action: 'commit', name: 'max-art', message: 'Add ' + name, changes: c }); })
+    .then(function () { toast('Saved to max-art'); return Promise.all([loadProjects(), loadGallery()]); }));
+};
+function loadGallery() {
+  return rapi({ action: 'tree', name: 'max-art' }).then(function (t) {
+    var files = Object.keys(t.files).filter(function (f) { return /\.svg$/.test(f); }).slice(-12).reverse();
+    return Promise.all(files.map(function (f) { return rapi({ action: 'file', name: 'max-art', path: f }).then(function (d) { return h('figure', {}, h('img', { alt: f, src: 'data:image/svg+xml;base64,' + d.b64 }), f); }); }))
+      .then(function (figs) { $('gallery').replaceChildren(figs.length ? h('div', { class: 'thumbs' }, ...figs) : 'Nothing saved yet.'); });
+  }, function () { $('gallery').textContent = 'Nothing saved yet.'; });
+}
+
+/* ---- code video editor: the scene runs in a sandboxed iframe (no access to your account), and exports a .webm ---- */
+var SAMPLE = "export default function draw(ctx, t, w, h) {\n  ctx.fillStyle = '#0b1020'; ctx.fillRect(0, 0, w, h);\n  for (let i = 0; i < 6; i++) {\n    const a = t * 1.5 + i * 1.05;\n    ctx.fillStyle = 'hsl(' + (i * 55 + t * 40) + ' 90% 60%)';\n    ctx.beginPath(); ctx.arc(w / 2 + Math.cos(a) * w * 0.28, h / 2 + Math.sin(a * 1.3) * h * 0.28, 26 + i * 6, 0, 7); ctx.fill();\n  }\n  ctx.fillStyle = '#fff'; ctx.font = 'bold ' + h * 0.08 + 'px sans-serif'; ctx.textAlign = 'center';\n  ctx.fillText('Hello, video', w / 2, h * 0.9);\n}\n";
+var FRAME_DOC = '<!doctype html><body style="margin:0;background:#000"><canvas id="c" style="width:100%;height:100%;display:block"></canvas><script>' +
+  'var c=document.getElementById("c"),x=c.getContext("2d"),S={d:null,t:0,dur:6,fps:30,play:false,t0:0},rec=null;' +
+  'function post(m){parent.postMessage(m,"*")}' +
+  'function frame(){if(!S.d)return;try{x.save();x.clearRect(0,0,c.width,c.height);S.d(x,S.t,c.width,c.height);x.restore()}catch(e){S.play=false;post({type:"error",msg:String(e)})}}' +
+  'function tick(n){if(S.play){S.t=(n-S.t0)/1000;if(S.t>=S.dur){S.t=S.dur;S.play=false;post({type:"end"});if(rec){rec.stop();rec=null}}frame();post({type:"time",t:S.t})}}setInterval(function(){tick(performance.now())},16);' +
+  'onmessage=async function(e){var m=e.data;try{' +
+  'if(m.cmd==="load"){S.dur=m.dur;S.fps=m.fps;c.width=m.w;c.height=m.h;S.play=false;var u=URL.createObjectURL(new Blob([m.code],{type:"text/javascript"}));var mod=await import(u);if(mod.setup)await mod.setup();S.d=mod.default;if(typeof S.d!=="function")throw new Error("Export a default function draw(ctx, t, w, h).");frame();post({type:"loaded"})}' +
+  'else if(m.cmd==="seek"){S.t=m.t;S.play=false;frame()}' +
+  'else if(m.cmd==="play"){if(S.t>=S.dur)S.t=0;S.t0=performance.now()-S.t*1000;S.play=true}' +
+  'else if(m.cmd==="pause"){S.play=false}' +
+  'else if(m.cmd==="export"){var ch=[];rec=new MediaRecorder(c.captureStream(S.fps),{mimeType:"video/webm"});rec.ondataavailable=function(v){ch.push(v.data)};rec.onstop=function(){post({type:"done",blob:new Blob(ch,{type:"video/webm"})})};S.t=0;rec.start();S.t0=performance.now();S.play=true}' +
+  '}catch(err){post({type:"error",msg:String(err)})}};post({type:"ready"})<\/script>';
+var VREADY = false, VPLAYING = false;
+function vsend(m) { $('vframe').contentWindow.postMessage(m, '*'); }
+function vdims() { var p = $('vSize').value.split('x'); return { w: +p[0], h: +p[1] }; }
+function vrun() {
+  var d = vdims(); $('vMsg').textContent = ''; $('vframe').style.aspectRatio = d.w + ' / ' + d.h;
+  vsend({ cmd: 'load', code: $('vcode').value, w: d.w, h: d.h, dur: Math.max(1, Math.min(60, +$('vDur').value || 6)), fps: 30 });
+}
+addEventListener('message', function (e) {
+  if (e.source !== $('vframe').contentWindow) return;
+  var m = e.data || {};
+  if (m.type === 'ready') { VREADY = true; vrun(); }
+  else if (m.type === 'time') { var dur = Math.max(1, Math.min(60, +$('vDur').value || 6)); $('vSeek').value = m.t / dur * 1000; $('vTime').textContent = m.t.toFixed(1) + 's'; }
+  else if (m.type === 'end') { VPLAYING = false; $('vPlay').textContent = 'Play'; }
+  else if (m.type === 'error') { VPLAYING = false; $('vPlay').textContent = 'Play'; $('vMsg').textContent = 'Error in your scene: ' + m.msg; }
+  else if (m.type === 'done') { $('vExport').disabled = false; $('vExport').textContent = 'Export video'; var a = h('a', { href: URL.createObjectURL(m.blob), download: 'video.webm' }); a.click(); toast('Exported video.webm'); }
+});
+function initVideo() { if (!$('vcode').value) $('vcode').value = SAMPLE; if (!$('vframe').srcdoc) $('vframe').srcdoc = FRAME_DOC; else if (VREADY) vrun(); }
+$('vRun').onclick = vrun; $('vSize').onchange = vrun; $('vDur').onchange = vrun;
+$('vPlay').onclick = function () { VPLAYING = !VPLAYING; this.textContent = VPLAYING ? 'Pause' : 'Play'; vsend({ cmd: VPLAYING ? 'play' : 'pause' }); };
+$('vSeek').oninput = function () { var dur = Math.max(1, Math.min(60, +$('vDur').value || 6)); vsend({ cmd: 'seek', t: this.value / 1000 * dur }); $('vTime').textContent = (this.value / 1000 * dur).toFixed(1) + 's'; };
+$('vExport').onclick = function () {
+  if (typeof MediaRecorder === 'undefined') return toast('This browser cannot record video. Try Chrome, Edge or Firefox.', true);
+  this.disabled = true; this.textContent = 'Recording…'; VPLAYING = true; $('vPlay').textContent = 'Pause'; vsend({ cmd: 'export' });
+};
+var SCENE_SYS = 'You write JavaScript for a canvas video editor. Reply with ONLY one complete ES module (no markdown fences, no explanation) that has `export default function draw(ctx, t, w, h)` where ctx is a 2D canvas context, t is the time in seconds and w, h are the canvas size in pixels. Draw everything from t (no state between frames). It may `export async function setup()` and may import modules from https URLs. Keep it under 120 lines. Make it look polished.';
+$('vGo').onclick = function () {
+  var p = $('vAsk').value.trim(); if (!p) return toast('Describe the video first.', true);
+  busy($('vGo'), 'Writing…', ask({ mode: 'chat', provider: 'max', persona: false, system: SCENE_SYS, messages: [{ role: 'user', content: p + ($('vcode').value && $('vcode').value !== SAMPLE ? '\n\nCurrent code to change:\n' + $('vcode').value : '') }] })
+    .then(function (d) { $('vcode').value = String(d.reply).replace(/^\s*```[\w-]*\n/, '').replace(/\n```\s*$/, ''); vrun(); toast('Done. Press Play.'); }));
+};
+function fillRepos() { rapi({ action: 'list' }).then(function (d) { var v = $('vRepo').value; $('vRepo').replaceChildren(...d.repos.map(function (r) { return h('option', { value: r.name, text: r.name }); })); if (v) $('vRepo').value = v; }, function () {}); }
+$('vSave').onclick = function () {
+  if (!$('vRepo').value) return toast('Make a repository in the Code tab first.', true);
+  var c = {}; c[$('vPath').value.trim()] = { text: $('vcode').value };
+  busy($('vSave'), 'Saving…', rapi({ action: 'commit', name: $('vRepo').value, message: 'Save video scene', changes: c }).then(function () { toast('Saved'); }));
+};
+$('vLoad').onclick = function () {
+  busy($('vLoad'), 'Opening…', rapi({ action: 'file', name: $('vRepo').value, path: $('vPath').value.trim() }).then(function (d) { var t = readText(d.b64); if (t === null) throw new Error('That is not a text file.'); $('vcode').value = t; vrun(); }));
+};
+
 /* ---- Deluxe AI ---- */
 var CHAT = []; // [{role, content}], saved in the account as chat/main
 var PREFS = { provider: 'max', mcp: null }; // saved in the account as ai/prefs
@@ -419,7 +599,8 @@ $('mcpGo').onclick = function () {
 };
 $('mcpOff').onclick = function () { PREFS.mcp = null; savePrefs(); showPrefs(); toast('MCP server disconnected'); };
 function ask(body) {
-  body.provider = PREFS.provider;
+  body.provider = body.provider || PREFS.provider;
+  if (body.mode === 'chat' && !body.system && body.persona !== false) { var me = MINE.find(function (a) { return a.id === PREFS.persona; }); if (me) body.system = me.rules; }
   if (PREFS.mcp && body.mode === 'chat') body.mcp = PREFS.mcp;
   return fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: JSON.stringify(body) })
     .then(function (r) { return r.json(); }).then(function (d) { if (d.error) throw new Error(d.error); return d; });

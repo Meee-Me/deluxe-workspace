@@ -1,9 +1,11 @@
 # Deluxe Workspace
 
-Sign in with Deluxe Main. Three tabs:
+Sign in with Deluxe Main. Tabs:
 
 - **Code**: repositories with history (every commit is kept), a file editor, uploads, **import a public GitHub repository**, and **publish a library**. A published version never changes and is public at `https://<this site>/lib/<name>/<version>/<file>` (CORS on), so any page can `import` it.
-- **Deluxe AI**: chat, rewrite a file in a repository, make a page, make an image. Default **Max AI** (`AI_KEY`, `AI_URL`); **Claude** is an option (`CLAUDE_KEY`); both can use an MCP server.
+- **Editor**: a video made with code. Write a scene (`export default function draw(ctx, t, w, h)`) or have Max write it, preview and scrub it, export `.webm`, save scenes into a repository. Scenes run in a sandboxed iframe (no access to your account) and can `import` your published libraries.
+- **Max Art**: Max draws a picture as an SVG; save it into your `max-art` repository or download it.
+- **Deluxe AI**: chat, rewrite a file in a repository, make a page, make an image, and **Make an AI** (a name plus instructions, saved in your account, runs on Max). **Ask Max** is a small chat on every tab. Default **Max AI** (`AI_KEY`, `AI_URL`); **Claude** is an option (`CLAUDE_KEY`); both can use an MCP server.
 - **Quick share**: one HTML file, one link (the link carries the page).
 
 ## Set it up (Vercel only, no other server)
@@ -18,4 +20,4 @@ Sign in with Deluxe Main. Three tabs:
 
 ## Limits and not built
 
-20 repositories per person, 500 files per repository, 4 MB per commit (Vercel's request limit; larger files need client uploads, not built). GitHub import is a one-way copy of public repositories: no push to GitHub, no private repositories, no branches, merges or pull requests. Not built yet: Max art, games and the code-based video editor.
+20 repositories per person, 500 files per repository, 4 MB per commit (Vercel's request limit; larger files need client uploads, not built). GitHub import is a one-way copy of public repositories: no push to GitHub, no private repositories, no branches, merges or pull requests. Video export records in real time in the browser (keep the tab open and visible). Not built yet: games.
