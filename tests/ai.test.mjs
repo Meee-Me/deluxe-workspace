@@ -34,7 +34,7 @@ assert.equal((await call({}, 'GET')).status, 405);
 
 // default provider is Max
 assert.equal((await call({ mode: 'chat', messages: hi })).body.reply, 'Hello!');
-assert.equal(last().url, 'https://learning-ai-lilac.vercel.app/api/v1/chat/completions');
+assert.equal(last().url, 'https://max.deluxemain.com/api/v1/chat/completions');
 assert.equal(last().body.model, 'max-sonnet');
 assert.equal(last().body.messages[0].role, 'system');
 assert.equal((await call({ mode: 'site', prompt: 'a cafe' })).body.html, '<!doctype html><p>x</p>', 'fences stripped');
