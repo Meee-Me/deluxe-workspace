@@ -1,4 +1,5 @@
 tests
 README.md
-worker
-wrangler.jsonc
+functions
+firebase.json
+firestore.rules
