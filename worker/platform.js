@@ -5,10 +5,10 @@
 // Builds do NOT run here. The user's GitHub Actions runner builds (GitHub's own isolated VM) and uploads the output
 // with deploy.mjs, so no untrusted code ever runs on this server.
 
-const MAX_FILES = 2000;
+export const MAX_PROJECTS = 20; // per person
+const MAX_FILES = 5000;
 const MAX_FILE = 25 * 1024 * 1024;
-const MAX_TOTAL = 200 * 1024 * 1024;
-const MAX_PROJECTS = 20;
+const MAX_TOTAL = 500 * 1024 * 1024;
 const VERIFY_MS = 60 * 1000;
 const NAME = /^[a-z0-9](?:[a-z0-9]|-(?!-)){0,28}[a-z0-9]$/; // 2-30 chars, no "--" (that is the separator for derived hostnames)
 const HASH = /^[0-9a-f]{64}$/;
@@ -168,7 +168,7 @@ export class PlatformCore {
     const name = String((body && body.name) || '').toLowerCase();
     if (!NAME.test(name)) return fail(400, 'Name: 2-30 letters, digits and single hyphens.');
     if (RESERVED.has(name) || this.one(`SELECT 1 AS x FROM project WHERE name = ?`, name)) return fail(409, 'That name is taken.');
-    if (this.one(`SELECT COUNT(*) AS n FROM project WHERE owner = ?`, owner.id).n >= MAX_PROJECTS) return fail(429, `Up to ${MAX_PROJECTS} projects.`);
+    if (this.one(`SELECT COUNT(*) AS n FROM project WHERE owner = ?`, owner.id).n >= MAX_PROJECTS) return fail(429, `You have ${MAX_PROJECTS} projects, the most allowed. Delete one to make room.`);
     const id = randomHex(8);
     const branch = /^[\w./-]{1,100}$/.test(body.branch || '') ? body.branch : 'main';
     this.run(`INSERT INTO project (id, owner, name, repo, prod_branch, token_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -179,6 +179,7 @@ export class PlatformCore {
 
   listProjects(owner) {
     return json(200, {
+      limit: MAX_PROJECTS,
       projects: this.all(`SELECT name, repo, prod_branch, created_at FROM project WHERE owner = ? ORDER BY created_at DESC`, owner.id)
         .map((p) => ({ ...p, url: this.url(`${p.name}.${this.root}`) })),
     });
@@ -211,7 +212,7 @@ export class PlatformCore {
       total += f.size;
       manifest[path] = { hash: f.hash, size: f.size, type: typeOf(path) };
     }
-    if (total > MAX_TOTAL) return fail(413, 'Too much: 200 MB per deployment.');
+    if (total > MAX_TOTAL) return fail(413, 'Too much: 500 MB per deployment.');
     const id = randomHex(4);
     const branch = /^[\w./-]{1,100}$/.test(body.branch || '') ? body.branch : project.prod_branch;
     const sha = /^[0-9a-f]{0,64}$/.test(body.sha || '') ? body.sha || '' : '';

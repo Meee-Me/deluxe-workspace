@@ -48,7 +48,7 @@ If the sites' domain changes, change it in `wrangler.jsonc` (`ROOT_DOMAIN`), `ve
 
 ## Not built yet
 
-Env vars, custom domains/TLS, serverless functions, redirects/headers config, password-protected previews, team roles, per-team rate limits (only: 20 projects/user, 2000 files, 25 MB/file, 200 MB/deployment).
+Env vars, custom domains/TLS, serverless functions, redirects/headers config, password-protected previews, team roles, per-team rate limits (only: 20 projects and 20 Quick share pages per person, 5000 files, 25 MB per file and 500 MB per deployment).
 Serving goes through one Durable Object with no CDN cache.
 
 Test: `npm test`.

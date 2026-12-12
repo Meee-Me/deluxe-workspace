@@ -12,7 +12,7 @@ const FILES = {
   async delete(ks) { for (const k of ks) R2.delete(k); },
   async list({ prefix }) { return { objects: [...R2.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })), truncated: false }; },
 };
-const USERS = { 'Bearer alice': { id: 'a' }, 'Bearer bob': { id: 'b' } };
+const USERS = { 'Bearer alice': { id: 'a' }, 'Bearer bob': { id: 'b' }, 'Bearer carol': { id: 'c' } };
 const core = new PlatformCore(sql, { FILES, ROOT_DOMAIN: 'sites.test' }, { verify: async (h) => USERS[h] || null });
 
 const call = (method, host, path, { auth, body } = {}) => core.handle(new Request(`https://${host}${path}`, {
@@ -28,6 +28,14 @@ async function deploy(token, branch, site) {
   for (const h of d.missing) await api('PUT', '/api/blob/' + h, { auth: 'Bearer ' + token, body: Object.values(site).find((c) => sha(c) === h) });
   return [d, await (await api('POST', `/api/deploy/${d.id}/finalize`, { auth: 'Bearer ' + token, body: { log: 'ok' } })).json()];
 }
+
+// 20 projects per person, no more
+for (let i = 1; i <= 20; i++) assert.equal((await api('POST', '/api/projects', { auth: 'Bearer carol', body: { name: 'p' + String(i).padStart(2, '0') } })).status, 201);
+assert.equal((await api('POST', '/api/projects', { auth: 'Bearer carol', body: { name: 'p21' } })).status, 429);
+assert.equal((await (await api('GET', '/api/projects', { auth: 'Bearer carol' })).json()).limit, 20);
+assert.equal((await api('POST', '/api/projects', { auth: 'Bearer bob', body: { name: 'bobs' } })).status, 201, 'the limit is per person');
+assert.equal((await api('DELETE', '/api/projects/p20', { auth: 'Bearer carol' })).status, 200);
+assert.equal((await api('POST', '/api/projects', { auth: 'Bearer carol', body: { name: 'p21' } })).status, 201, 'deleting makes room');
 
 // projects: sign-in required, names validated, unique
 assert.equal((await api('GET', '/api/projects')).status, 401);
