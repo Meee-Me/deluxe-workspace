@@ -5,7 +5,7 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 
 export default async function handler(req) {
   const upstream = (process.env.HOSTING_URL || '').replace(/\/+$/, '');
-  if (!upstream) return json(503, { error: 'Hosting is not connected yet: set HOSTING_URL on this Vercel project to the hosting function address.' });
+  if (!upstream) return json(503, { error: 'Hosting is not connected yet: set HOSTING_URL on this Vercel project to the hosting server address.' });
   const url = new URL(req.url);
   if (url.searchParams.get('config')) return json(200, { deployUrl: upstream }); // what the GitHub workflow deploys to
   const path = url.searchParams.get('p') || '';
