@@ -1,1 +1,1 @@
-{ "name": "deluxe-workspace", "private": true, "scripts": { "test": "node tests/codec.test.mjs && node tests/platform.test.mjs && node tests/ai.test.mjs && node tests/site.test.mjs" } }
+{ "name": "deluxe-workspace", "private": true, "scripts": { "test": "node tests/codec.test.mjs && node tests/platform.test.mjs && node tests/ai.test.mjs && node tests/site.test.mjs && node tests/platform-proxy.test.mjs" } }

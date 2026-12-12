@@ -1,6 +1,6 @@
 // Serves <project>.<ROOT_DOMAIN> through Vercel: DNS for the domain (and its wildcard certificate) is on Vercel, the files are on the
-// hosting Worker. vercel.json rewrites every request for a subdomain here, and this passes it on with the original hostname.
-// Env: ROOT_DOMAIN (default deluxemain.com), HOSTING_URL (the Worker, default below).
+// hosting function. vercel.json rewrites every request for a subdomain here, and this passes it on with the original hostname.
+// Env: ROOT_DOMAIN (default deluxemain.com), HOSTING_URL (the hosting Cloud Function).
 export const config = { runtime: 'edge' };
 const DROP = ['content-encoding', 'content-length', 'transfer-encoding', 'connection'];
 
@@ -13,8 +13,9 @@ export default async function handler(req) {
   const url = new URL(req.url);
   const path = url.searchParams.get('p') || '/';
   url.searchParams.delete('p');
-  const upstream = (process.env.HOSTING_URL || 'https://deluxe-workspace.deluxelordd.workers.dev').replace(/\/+$/, '');
-  // Sent by us, so a visitor cannot choose which site they are shown: the Worker only trusts this header for hosts under ROOT_DOMAIN.
+  const upstream = (process.env.HOSTING_URL || '').replace(/\/+$/, '');
+  if (!upstream) return new Response('Hosting is not connected yet.', { status: 503 });
+  // Sent by us, so a visitor cannot choose which site they are shown: the function only trusts this header for hosts under ROOT_DOMAIN.
   const headers = { 'X-Site-Host': host };
   for (const h of ['if-none-match', 'accept', 'accept-language']) if (req.headers.get(h)) headers[h] = req.headers.get(h);
   const r = await fetch(upstream + (path.startsWith('/') ? path : '/' + path) + url.search, { method: req.method, headers, redirect: 'manual' }).catch(() => null);

@@ -1,19 +1,13 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
-import { PlatformCore, slug } from '../worker/platform.js';
+import { PlatformCore, slug } from '../functions/platform.js';
+import { FirestoreDb } from '../functions/firestore-db.js';
+import { FakeFirestore, FakeFiles } from './fake-firestore.mjs';
 
-const db = new DatabaseSync(':memory:');
-const sql = { exec(q, ...p) { const s = db.prepare(q); if (/^\s*(select|with)/i.test(q)) { const rows = s.all(...p); return { toArray: () => rows }; } s.run(...p); return { toArray: () => [] }; } };
-const R2 = new Map();
-const FILES = {
-  async put(k, b) { R2.set(k, new Uint8Array(b)); },
-  async get(k) { const b = R2.get(k); return b && { body: new Response(b).body }; },
-  async delete(ks) { for (const k of ks) R2.delete(k); },
-  async list({ prefix }) { return { objects: [...R2.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })), truncated: false }; },
-};
+const FILES = new FakeFiles();
 const USERS = { 'Bearer alice': { id: 'a' }, 'Bearer bob': { id: 'b' }, 'Bearer carol': { id: 'c' } };
-const core = new PlatformCore(sql, { FILES, ROOT_DOMAIN: 'sites.test' }, { verify: async (h) => USERS[h] || null });
+const store = new FakeFirestore();
+const core = new PlatformCore(new FirestoreDb(store), FILES, { ROOT_DOMAIN: 'sites.test' }, { verify: async (h) => USERS[h] || null });
 
 const call = (method, host, path, { auth, body } = {}) => core.handle(new Request(`https://${host}${path}`, {
   method, headers: { ...(auth ? { Authorization: auth } : {}) }, body: body === undefined ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body),
@@ -94,7 +88,10 @@ assert.equal((await api('POST', '/api/deploy', { auth: 'Bearer ' + made.token, b
 assert.notEqual(t2, made.token);
 assert.equal((await api('DELETE', '/api/projects/shop', mine)).status, 200);
 assert.equal((await get('shop.sites.test'))[0], 404);
-assert.equal(R2.size, 0, 'deleting a project deletes its files');
+assert.equal([...FILES.m.keys()].filter((k) => k.startsWith('b/shop/')).length, 0, 'deleting a project deletes its files');
+assert.equal([...store.docs.keys()].filter((k) => k.startsWith('projects/shop')).length, 0, 'and its records');
+assert.equal([...store.docs.keys()].some((k) => k.startsWith('aliases/shop')), false, 'and its addresses');
+assert.equal((await api('POST', '/api/projects', { auth: 'Bearer bob', body: { name: 'shop' } })).status, 201, 'a deleted name can be used again');
 assert.equal(slug('Feature/Add_Login!!'), 'feature-add-login');
 
 // _redirects: redirects always apply, rewrites (200) only when no file matches; SPA fallback; splats
