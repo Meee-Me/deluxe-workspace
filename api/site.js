@@ -1,6 +1,6 @@
 // Serves <project>.<ROOT_DOMAIN> through Vercel: DNS for the domain (and its wildcard certificate) is on Vercel, the files are on the
 // hosting function. vercel.json rewrites every request for a subdomain here, and this passes it on with the original hostname.
-// Env: ROOT_DOMAIN (default deluxemain.com), HOSTING_URL (the hosting Cloud Function).
+// Env: ROOT_DOMAIN (default deluxemain.com), HOSTING_URL (the hosting server).
 export const config = { runtime: 'edge' };
 const DROP = ['content-encoding', 'content-length', 'transfer-encoding', 'connection'];
 

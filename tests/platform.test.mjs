@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { PlatformCore, slug } from '../functions/platform.js';
-import { FirestoreDb } from '../functions/firestore-db.js';
-import { FakeFirestore, FakeFiles } from './fake-firestore.mjs';
+import { PlatformCore, slug } from '../server/platform.js';
+import { PocketBaseDb, PocketBaseFiles } from '../server/pocketbase.js';
+import { startPb } from './pb.mjs';
 
-const FILES = new FakeFiles();
+// Runs against a real PocketBase: set PB_BIN to its binary (https://pocketbase.io/docs/). Without it this test is skipped.
+const pbRun = await startPb();
+if (!pbRun) { console.log('platform SKIPPED (set PB_BIN to a PocketBase binary)'); process.exit(0); }
+const FILES = new PocketBaseFiles(pbRun.pb);
 const USERS = { 'Bearer alice': { id: 'a' }, 'Bearer bob': { id: 'b' }, 'Bearer carol': { id: 'c' } };
-const store = new FakeFirestore();
-const core = new PlatformCore(new FirestoreDb(store), FILES, { ROOT_DOMAIN: 'sites.test' }, { verify: async (h) => USERS[h] || null });
+const core = new PlatformCore(new PocketBaseDb(pbRun.pb), FILES, { ROOT_DOMAIN: 'sites.test' }, { verify: async (h) => USERS[h] || null });
 
 const call = (method, host, path, { auth, body } = {}) => core.handle(new Request(`https://${host}${path}`, {
   method, headers: { ...(auth ? { Authorization: auth } : {}) }, body: body === undefined ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body),
@@ -88,9 +90,9 @@ assert.equal((await api('POST', '/api/deploy', { auth: 'Bearer ' + made.token, b
 assert.notEqual(t2, made.token);
 assert.equal((await api('DELETE', '/api/projects/shop', mine)).status, 200);
 assert.equal((await get('shop.sites.test'))[0], 404);
-assert.equal([...FILES.m.keys()].filter((k) => k.startsWith('b/shop/')).length, 0, 'deleting a project deletes its files');
-assert.equal([...store.docs.keys()].filter((k) => k.startsWith('projects/shop')).length, 0, 'and its records');
-assert.equal([...store.docs.keys()].some((k) => k.startsWith('aliases/shop')), false, 'and its addresses');
+assert.equal((await pbRun.pb.all('files', "project='shop'")).length, 0, 'deleting a project deletes its files');
+assert.equal((await pbRun.pb.all('deployments', "project='shop'")).length + (await pbRun.pb.all('projects', "name='shop'")).length, 0, 'and its records');
+assert.equal((await pbRun.pb.all('aliases', "project='shop'")).length, 0, 'and its addresses');
 assert.equal((await api('POST', '/api/projects', { auth: 'Bearer bob', body: { name: 'shop' } })).status, 201, 'a deleted name can be used again');
 assert.equal(slug('Feature/Add_Login!!'), 'feature-add-login');
 
@@ -110,4 +112,5 @@ const logs = await (await api('GET', '/api/projects/spaapp/deployments', { auth:
 const lg = await (await api('GET', `/api/projects/spaapp/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer alice' })).json();
 assert.equal(lg.log, 'ok');
 assert.equal((await api('GET', `/api/projects/spaapp/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer bob' })).status, 404, 'logs are private to the owner');
+pbRun.stop();
 console.log('platform ok');

@@ -1,13 +1,13 @@
 // Deluxe Workspace's hosting server: projects, immutable deployments, aliases (the table the router reads), instant rollback, and static
-// serving. No Node or Firebase imports: it takes a database (functions/firestore-db.js), a file store (functions/gcs-files.js) and an env,
-// so the same code runs in the Cloud Function and in the tests.
+// serving. No Node imports: it takes a database and a file store (server/pocketbase.js) and an env,
+// so the same code runs in the server and in the tests.
 //
 // Builds do NOT run here. The user's GitHub Actions runner builds (GitHub's own isolated VM) and uploads the output
 // with deploy.mjs, so no untrusted code ever runs on this server.
 
 export const MAX_PROJECTS = 20; // per person
 const MAX_FILES = 3000;
-const MAX_MANIFEST = 900000; // a Firestore document is at most 1 MiB
+const MAX_MANIFEST = 900000; // the manifest is one PocketBase JSON field (5 MB in the migration); stay well under it
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_TOTAL = 500 * 1024 * 1024;
 const VERIFY_MS = 60 * 1000;
@@ -67,7 +67,7 @@ function matchRule(rules, path, fileExists) {
 }
 
 export class PlatformCore {
-  // db: functions/firestore-db.js. files: { put(key, data), get(key) -> { body } | null, deletePrefix(prefix) }.
+  // db: server/pocketbase.js. files: { put(key, data), get(key) -> { body } | null, deletePrefix(prefix) }.
   // options.verify(authorizationHeader) -> { id, name } | null, i.e. "whose Deluxe key is this?" (Deluxe Main).
   constructor(db, files, env, options = {}) {
     this.db = db;

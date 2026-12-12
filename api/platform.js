@@ -1,4 +1,4 @@
-// The dashboard's way to the hosting function (a Firebase Cloud Function). vercel.json rewrites /platform/api/... here, so the browser
+// The dashboard's way to the hosting function (server/). vercel.json rewrites /platform/api/... here, so the browser
 // stays on one origin and the function's address lives in one place: the HOSTING_URL environment variable.
 export const config = { runtime: 'edge' };
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
