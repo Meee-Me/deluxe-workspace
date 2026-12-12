@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Deluxe Workspace</title>
-<meta name="description" content="Push to GitHub and get a live URL. Share a page in one click. Build with Deluxe AI.">
+<meta name="description" content="Repositories, publishable libraries, GitHub import and Deluxe AI, on your Deluxe account.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -133,7 +133,7 @@
     <div id="account"></div>
   </div>
   <nav id="tabs" class="tabs" aria-label="Sections" hidden>
-    <a href="#projects" data-tab="projects">Projects</a>
+    <a href="#projects" data-tab="projects">Code</a>
     <a href="#ai" data-tab="ai">Deluxe AI</a>
     <a href="#share" data-tab="share">Quick share</a>
   </nav>
@@ -142,36 +142,42 @@
 <main>
   <!-- signed out -->
   <section id="landing" class="hero">
-    <h1>Push to GitHub. Get a live URL.</h1>
-    <p>Deploy a site from your repository, roll back in one click, share a page without any setup, and build with Deluxe AI. Everything runs on your Deluxe account.</p>
+    <h1>Your code, in one place.</h1>
+    <p>Keep repositories with history, publish libraries anyone can import, bring in code from GitHub, and build with Deluxe AI. Everything runs on your Deluxe account.</p>
     <button id="signin" class="btn primary lg" type="button">Sign in with Deluxe Main</button>
     <div class="facts">
-      <div><b>Every push is a deployment</b><span class="mut">The production branch goes live. Other branches get their own preview address.</span></div>
-      <div><b>Instant rollback</b><span class="mut">Point the live address at an older deployment. Nothing is rebuilt.</span></div>
-      <div><b>Build with Deluxe AI</b><span class="mut">Describe a site, or change the one you have, then deploy it.</span></div>
+      <div><b>Repositories with history</b><span class="mut">Every commit is kept. Open an old one any time.</span></div>
+      <div><b>Publish libraries</b><span class="mut">Give a repository a version and import it from any page by its address.</span></div>
+      <div><b>Bring your GitHub code</b><span class="mut">Import a public repository, or upload files from your device.</span></div>
     </div>
   </section>
 
-  <!-- projects -->
+  <!-- code home: repositories -->
   <section id="projects" data-view hidden>
     <div class="bar">
-      <input id="search" class="search" type="search" placeholder="Search projects…" aria-label="Search projects">
+      <input id="search" class="search" type="search" placeholder="Search repositories…" aria-label="Search repositories">
       <span id="count" class="mut"></span>
-      <button id="newBtn" class="btn primary" type="button">Add New… Project</button>
+      <div class="row"><button id="impBtn" class="btn" type="button">Import from GitHub</button><button id="newBtn" class="btn primary" type="button">New repository</button></div>
     </div>
     <div id="plist" class="grid"></div>
   </section>
 
-  <!-- one project -->
+  <!-- one repository -->
   <section id="project" data-view hidden>
-    <a class="back" href="#projects">← All projects</a>
-    <div class="bar"><div><h1 id="pTitle"></h1></div><div class="row"><a id="pVisit" class="btn primary" target="_blank" rel="noopener">Visit</a></div></div>
+    <a class="back" href="#projects">← All repositories</a>
+    <div class="bar"><div><h1 id="pTitle"></h1><p id="pDesc" class="mut"></p></div><div class="row"><button id="pubBtn" class="btn primary" type="button">Publish library</button><button id="delBtn" class="btn ghost-danger" type="button">Delete</button></div></div>
     <div class="stack">
-      <div id="setup" class="card setup" hidden></div>
-      <div class="card"><div class="card-h"><h2>Production Deployment</h2></div><div class="card-b"><dl id="prod" class="prod"></dl></div></div>
-      <div class="card"><div class="card-h"><h2>Deployments</h2><p class="mut" style="margin-bottom:16px">Every push to GitHub appears here. Promote an older one to roll back.</p></div><div class="scroll"><table id="deps"></table></div></div>
-      <div class="card"><div class="card-h"><h2>Deploy token</h2></div><div class="card-b mut">The secret your GitHub repository uses to deploy here. Making a new one stops the old one.</div><div class="card-f"><span class="mut">Add it to GitHub as <code class="inl">DEPLOY_TOKEN</code>.</span><button id="tokBtn" class="btn" type="button">Set up deploys</button></div></div>
-      <div class="card danger-card"><div class="card-h"><h2>Delete project</h2></div><div class="card-b mut">Permanently deletes this project, every deployment and its files. This cannot be undone.</div><div class="card-f"><span></span><button id="delBtn" class="btn danger" type="button">Delete project</button></div></div>
+      <div id="libs" class="card" hidden><div class="card-h"><h2>Published library</h2></div><div class="card-b" id="libText"></div></div>
+      <div class="card">
+        <div class="card-h row" style="justify-content:space-between"><h2>Files</h2><div class="row"><button id="addFile" class="btn" type="button">New file</button><label class="btn">Upload<input id="upFiles" type="file" multiple hidden></label></div></div>
+        <div id="files" class="card-b"></div>
+      </div>
+      <div id="editor" class="card" hidden><div class="card-b stack" style="gap:12px">
+        <div class="row" style="justify-content:space-between"><b id="edName" class="mono"></b><div class="row"><button id="edAi" class="btn" type="button">Ask Deluxe AI</button><button id="edDel" class="btn ghost-danger" type="button">Delete file</button><button id="edClose" class="btn" type="button">Close</button></div></div>
+        <textarea id="edText" rows="16" spellcheck="false" style="font-family:var(--mono);font-size:13px" aria-label="File contents"></textarea>
+        <div class="row"><input id="edMsg" placeholder="What changed? (commit message)" maxlength="200" style="flex:1;min-width:200px" aria-label="Commit message"><button id="edSave" class="btn primary" type="button">Commit</button></div>
+      </div></div>
+      <div class="card"><div class="card-h"><h2>History</h2></div><div id="hist" class="card-b mut"></div></div>
     </div>
   </section>
 
@@ -217,22 +223,25 @@
 
 <dialog id="newDlg">
   <form id="newForm" method="dialog" class="stack" style="gap:16px">
-    <div><h2>New project</h2><p class="mut">A project is a GitHub repository that deploys on every push.</p></div>
-    <label class="f">Project name<input id="pname" required minlength="2" maxlength="30" pattern="[a-z0-9]([a-z0-9]|-(?!-))*[a-z0-9]" placeholder="my-shop" autocomplete="off" autocapitalize="off"></label>
-    <label class="f">Production branch<input id="pbranch" maxlength="60" value="main" autocomplete="off"></label>
-    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="newCancel">Cancel</button><button type="submit" class="btn primary" id="pcreate">Create project</button></div>
+    <div><h2>New repository</h2><p class="mut">Lowercase letters, numbers and dashes.</p></div>
+    <label class="f">Name<input id="pname" required minlength="2" maxlength="39" pattern="[a-z0-9][a-z0-9\-]{1,38}" placeholder="my-library" autocomplete="off" autocapitalize="off"></label>
+    <label class="f">Description (optional)<input id="pdesc" maxlength="200" autocomplete="off"></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="newCancel">Cancel</button><button type="submit" class="btn primary" id="pcreate">Create</button></div>
   </form>
 </dialog>
-<dialog id="logDlg" class="wide"><h2 id="logTitle">Build log</h2><pre id="logText"></pre><div class="row" style="justify-content:flex-end"><button class="btn" type="button" id="logClose">Close</button></div></dialog>
+<dialog id="impDlg">
+  <form id="impForm" method="dialog" class="stack" style="gap:16px">
+    <div><h2>Import from GitHub</h2><p class="mut">A public repository's files, as a new repository here (up to 500 files, 4 MB). It is a copy: changes here do not go back to GitHub.</p></div>
+    <label class="f">GitHub address<input id="impUrl" required placeholder="https://github.com/owner/repo" autocomplete="off" autocapitalize="off"></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="impCancel">Cancel</button><button type="submit" class="btn primary" id="impGo">Import</button></div>
+  </form>
+</dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://deluxemain.com/deluxe.js" data-app="workspace"></script>
 <script src="codec.js"></script>
 <script>
 var $ = function (id) { return document.getElementById(id); };
-// Where the GitHub workflow deploys to: the hosting server's address, read from the server (HOSTING_URL on Vercel).
-var WORKER = ''; // the hosting server
-fetch('/platform/config').then(function (r) { return r.json(); }).then(function (d) { WORKER = d.deployUrl || ''; }, function () {});
 
 function h(tag, attrs) {
   var el = document.createElement(tag);
@@ -247,7 +256,7 @@ function ago(ms) { var s = Math.max(1, (Date.now() - ms) / 1000 | 0); return s <
 function busy(btn, label, work) { var old = btn.textContent; btn.disabled = true; btn.textContent = label; return work.catch(function (e) { toast(e.message, true); }).then(function () { btn.disabled = false; btn.textContent = old; }); }
 
 /* ---- routes: #projects, #project/<name>, #ai, #share ---- */
-var SIGNED = false, PROJECTS = [], LIMIT = 20, MAX_PAGES = 20, SITE_COUNT = 0; // the server enforces the project limit; the page limit is only enforced here
+var SIGNED = false, PROJECTS = [], LIMIT = 20, MAX_PAGES = 20, SITE_COUNT = 0; // the server enforces the repository limit; the page limit is only enforced here
 function route() {
   var hash = (location.hash || '#projects').slice(1), parts = hash.split('/'), view = parts[0];
   if (!['projects', 'project', 'ai', 'share'].includes(view)) view = 'projects';
@@ -268,55 +277,30 @@ Deluxe.ready.then(function (user) {
   Deluxe.data.get('ai/prefs').then(function (v) { if (v) { PREFS = v; showPrefs(); } }, function () {});
 });
 
-/* ---- hosting API: GitHub push -> build (GitHub Actions) -> deploy -> live URL ---- */
-function papi(method, path, body) {
-  return fetch('/platform' + path, { method: method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: body && JSON.stringify(body) })
-    .then(function (r) { return r.json().catch(function () { throw new Error('Hosting is not connected yet. Set up the hosting server (see the README), then reload.'); }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); },
-      function () { throw new Error('Could not reach hosting. Check your connection.'); });
+/* ---- code home: repositories, files, history, libraries (api/repo.js, stored in Vercel Blob) ---- */
+function rapi(body) {
+  return fetch('/api/repo', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Deluxe.token() }, body: JSON.stringify(body) })
+    .then(function (r) { return r.json().catch(function () { throw new Error('Storage is not connected yet. Connect a private Blob store to this Vercel project (see the README).'); }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Something went wrong.'); return d; }); },
+      function () { throw new Error('Could not reach the server. Check your connection.'); });
 }
-function workflow() {
-  return 'name: Deploy to Deluxe Workspace\non: [push]\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with: { node-version: 22 }\n' +
-    '      - name: Build\n        run: |\n          if [ -f package.json ]; then (npm ci || npm install) && npm run build --if-present; fi 2>&1 | tee "$RUNNER_TEMP/build.log"\n' +
-    '      - name: Deploy\n        run: curl -fsSL ' + location.origin + '/deploy.mjs -o "$RUNNER_TEMP/deploy.mjs" && node "$RUNNER_TEMP/deploy.mjs"\n        env:\n          DEPLOY_URL: ' + WORKER + '\n          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}\n          BUILD_LOG: ${{ runner.temp }}/build.log\n';
-}
-function showSetup(name, token) {
-  var box = $('setup'); box.hidden = false;
-  box.replaceChildren(h('div', { class: 'card-h' }, h('h2', { text: 'Set up deploys for ' + name })),
-    h('div', { class: 'card-b' }, h('ol', { style: 'margin-top:0' },
-      h('li', {}, 'In your GitHub repository open Settings, Secrets and variables, Actions, and add a secret named ', h('code', { class: 'inl', text: 'DEPLOY_TOKEN' }), ' with this value. It is shown only now.',
-        h('div', { class: 'token' }, h('code', { text: token }), h('button', { class: 'btn', type: 'button', text: 'Copy token', onclick: function (e) { copy(token, e.target); } }))),
-      h('li', {}, 'Add this file to the repository as ', h('code', { class: 'inl', text: '.github/workflows/deploy.yml' }), ':',
-        h('textarea', { readonly: '', rows: 16, 'aria-label': 'Workflow file', style: 'margin-top:8px', text: workflow() }),
-        h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn', type: 'button', text: 'Copy workflow', onclick: function (e) { copy(workflow(), e.target); } }))),
-      h('li', {}, 'Push. The production branch goes live at the address above; other branches get a preview address.'))),
-    h('div', { class: 'card-f' }, h('span'), h('button', { class: 'btn', type: 'button', text: 'Done', onclick: function () { box.hidden = true; } })));
-  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-/* ---- project grid ---- */
-function stateText(live, deps) { return live ? 'Live · ' + live.branch + ' · ' + ago(live.created_at) : deps.length ? 'No live deployment' : 'No deployments yet'; }
-function projectCard(p) {
-  var foot = h('div', { class: 'pfoot' }, h('span', { class: 'dot' }), h('span', { text: 'Loading…' }));
-  var card = h('a', { class: 'card pcard', href: '#project/' + encodeURIComponent(p.name), 'data-name': p.name },
-    h('div', { class: 'pcard-top' }, h('span', { class: 'pico', text: p.name[0].toUpperCase(), 'aria-hidden': 'true' }), h('div', { style: 'min-width:0' }, h('div', { class: 'pname', text: p.name }), h('div', { class: 'purl', text: p.url.replace('https://', '') }))), foot);
-  papi('GET', '/api/projects/' + p.name + '/deployments').then(function (x) {
-    var live = x.deployments.find(function (d) { return d.production; });
-    foot.replaceChildren(h('span', { class: 'dot ' + (live ? 'live' : '') }), h('span', { text: stateText(live, x.deployments) }));
-  }).catch(function () { foot.replaceChildren(h('span', { class: 'dot error' }), h('span', { text: 'Could not load' })); });
-  return card;
+var CURRENT = null, TREE = null, OPEN = null; // OPEN: the file in the editor
+function repoCard(r) {
+  return h('a', { class: 'card pcard', href: '#project/' + encodeURIComponent(r.name) },
+    h('div', { class: 'pcard-top' }, h('span', { class: 'pico', text: r.name[0].toUpperCase(), 'aria-hidden': 'true' }), h('div', { style: 'min-width:0' }, h('div', { class: 'pname', text: r.name }), h('div', { class: 'purl', text: r.desc || 'No description' }))),
+    h('div', { class: 'pfoot' }, h('span', { text: 'Created ' + ago(r.created) })));
 }
 function drawProjects() {
   var full = PROJECTS.length >= LIMIT;
-  $('count').textContent = PROJECTS.length + ' of ' + LIMIT + ' projects';
-  $('newBtn').disabled = full; $('newBtn').title = full ? 'You have ' + LIMIT + ' projects. Delete one to add another.' : '';
+  $('count').textContent = PROJECTS.length + ' of ' + LIMIT + ' repositories';
+  $('newBtn').disabled = full; $('newBtn').title = full ? 'You have ' + LIMIT + ' repositories. Delete one to add another.' : '';
   var q = $('search').value.trim().toLowerCase(), list = PROJECTS.filter(function (p) { return p.name.includes(q); });
-  $('plist').replaceChildren(...(list.length ? list.map(projectCard) : [h('div', { class: 'empty', style: 'grid-column:1/-1' },
-    h('h2', { text: PROJECTS.length ? 'No matching projects' : 'No projects yet' }),
-    h('p', { text: PROJECTS.length ? 'Try a different search.' : 'Create a project, add its token to your GitHub repository, and push. Your site goes live on its own address.' }),
-    PROJECTS.length ? null : h('button', { class: 'btn primary', type: 'button', text: 'Add New… Project', onclick: function () { $('newBtn').click(); } }))]));
+  $('plist').replaceChildren(...(list.length ? list.map(repoCard) : [h('div', { class: 'empty', style: 'grid-column:1/-1' },
+    h('h2', { text: PROJECTS.length ? 'No matching repositories' : 'No repositories yet' }),
+    h('p', { text: PROJECTS.length ? 'Try a different search.' : 'Create one, upload files, or import a public repository from GitHub.' }),
+    PROJECTS.length ? null : h('button', { class: 'btn primary', type: 'button', text: 'New repository', onclick: function () { $('newBtn').click(); } }))]));
 }
 function loadProjects() {
-  return papi('GET', '/api/projects').then(function (d) { PROJECTS = d.projects; LIMIT = d.limit || LIMIT; drawProjects(); route(); })
+  return rapi({ action: 'list' }).then(function (d) { PROJECTS = d.repos; drawProjects(); route(); })
     .catch(function (e) { $('plist').replaceChildren(h('div', { class: 'notice', style: 'grid-column:1/-1', text: e.message })); });
 }
 $('search').oninput = drawProjects;
@@ -324,49 +308,99 @@ $('newBtn').onclick = function () { $('newDlg').showModal(); $('pname').focus();
 $('newCancel').onclick = function () { $('newDlg').close(); };
 $('newForm').onsubmit = function (e) {
   e.preventDefault();
-  busy($('pcreate'), 'Creating…', papi('POST', '/api/projects', { name: $('pname').value.trim().toLowerCase(), branch: $('pbranch').value.trim() || 'main' })
-    .then(function (d) { $('pname').value = ''; $('newDlg').close(); toast('Project created'); return loadProjects().then(function () { CURRENT = PROJECTS.find(function (x) { return x.name === d.name; }); location.hash = '#project/' + d.name; showSetup(d.name, d.token); }); }));
+  busy($('pcreate'), 'Creating…', rapi({ action: 'create', name: $('pname').value.trim().toLowerCase(), desc: $('pdesc').value.trim() })
+    .then(function (d) { $('pname').value = ''; $('pdesc').value = ''; $('newDlg').close(); toast('Repository created'); return loadProjects().then(function () { location.hash = '#project/' + d.name; }); }));
+};
+$('impBtn').onclick = function () { $('impDlg').showModal(); $('impUrl').focus(); };
+$('impCancel').onclick = function () { $('impDlg').close(); };
+$('impForm').onsubmit = function (e) {
+  e.preventDefault();
+  busy($('impGo'), 'Importing…', rapi({ action: 'import', url: $('impUrl').value.trim() })
+    .then(function (d) { $('impUrl').value = ''; $('impDlg').close(); toast('Imported ' + d.files + ' files' + (d.skipped ? ' (' + d.skipped + ' skipped: too big or odd names)' : '')); return loadProjects().then(function () { location.hash = '#project/' + d.name; }); }));
 };
 
-/* ---- project page ---- */
-var CURRENT = null;
-function statusCell(dep) { return h('span', { class: 'stat' }, h('span', { class: 'dot ' + dep.status }), dep.status === 'ready' ? 'Ready' : dep.status === 'error' ? 'Error' : 'Building'); }
-function depRow(p, dep, liveId) {
-  var live = dep.id === liveId, acts = h('div', { class: 'row', style: 'justify-content:flex-end' });
-  if (dep.status === 'ready') acts.append(h('a', { class: 'btn', href: dep.url, target: '_blank', rel: 'noopener', text: 'Visit' }));
-  acts.append(h('button', { class: 'btn', type: 'button', text: 'Logs', onclick: function () {
-    papi('GET', '/api/projects/' + p.name + '/deployments/' + dep.id + '/log').then(function (d) { $('logTitle').textContent = p.name + ' · ' + dep.id; $('logText').textContent = d.log || 'No log was sent.'; $('logDlg').showModal(); }).catch(function (e) { toast(e.message, true); }); } }));
-  if (dep.status === 'ready' && !live) acts.append(h('button', { class: 'btn', type: 'button', text: 'Promote', onclick: function (e) {
-    busy(e.target, 'Promoting…', papi('POST', '/api/projects/' + p.name + '/promote', { deployment: dep.id }).then(function () { toast('Production now points to ' + dep.id); return showProject(p.name); })); } }));
-  return h('tr', {},
-    h('td', {}, h('div', { class: 'mono', text: dep.id }), h('div', { class: 'row', style: 'margin-top:4px' }, h('span', { class: 'tag', text: dep.branch === p.prod_branch ? 'Production' : 'Preview' }), live ? h('span', { class: 'tag cur', text: 'Current' }) : null)),
-    h('td', {}, statusCell(dep)),
-    h('td', {}, h('div', { text: dep.branch }), h('div', { class: 'mono dim', text: dep.sha ? dep.sha.slice(0, 7) : '' })),
-    h('td', { class: 'mut', text: ago(dep.created_at) }), h('td', {}, acts));
+/* ---- one repository ---- */
+function b64ToBytes(b) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+function bytesToB64(a) { var s = ''; for (var i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); }
+function readText(b64) { try { var t = new TextDecoder('utf-8', { fatal: true }).decode(b64ToBytes(b64)); return t.indexOf('\0') < 0 ? t : null; } catch (e) { return null; } }
+function bytes(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+function commit(message, changes, btn, done) {
+  return busy(btn, 'Saving…', rapi({ action: 'commit', name: CURRENT, message: message, changes: changes }).then(function () { toast('Committed'); return done && done(); }));
 }
 function showProject(name) {
   var p = PROJECTS.find(function (x) { return x.name === name; });
-  if (!p) { if (PROJECTS.length) { toast('No such project', true); location.hash = '#projects'; } return Promise.resolve(); }
-  if (!CURRENT || CURRENT.name !== name) $('setup').hidden = true; // a token is shown once, only beside its own project
-  CURRENT = p; $('pTitle').textContent = p.name; $('pVisit').href = p.url;
-  return papi('GET', '/api/projects/' + p.name + '/deployments').then(function (x) {
-    var live = x.deployments.find(function (d) { return d.production; });
-    $('prod').replaceChildren(
-      h('div', {}, h('dt', { text: 'Domain' }), h('dd', {}, h('a', { class: 'mono', href: p.url, target: '_blank', rel: 'noopener', text: p.url.replace('https://', '') }))),
-      h('div', {}, h('dt', { text: 'Status' }), h('dd', {}, live ? h('span', { class: 'stat' }, h('span', { class: 'dot live' }), 'Ready') : h('span', { class: 'mut', text: 'No live deployment' }))),
-      h('div', {}, h('dt', { text: 'Branch' }), h('dd', { text: live ? live.branch : p.prod_branch })),
-      h('div', {}, h('dt', { text: 'Deployed' }), h('dd', { text: live ? ago(live.created_at) : 'Never' })));
-    var head = h('thead', {}, h('tr', {}, h('th', { text: 'Deployment' }), h('th', { text: 'Status' }), h('th', { text: 'Branch' }), h('th', { text: 'Created' }), h('th')));
-    var body = h('tbody', {}, ...(x.deployments.length ? x.deployments.map(function (d) { return depRow(p, d, live && live.id); }) : [h('tr', {}, h('td', { colspan: 5, class: 'mut', text: 'No deployments yet. Push to the ' + p.prod_branch + ' branch and it appears here.' }))]));
-    $('deps').replaceChildren(head, body);
-  }).catch(function (e) { $('prod').replaceChildren(h('div', { class: 'notice', style: 'grid-column:1/-1', text: e.message })); });
+  if (!p) { if (PROJECTS.length) location.hash = '#projects'; return; }
+  CURRENT = name; OPEN = null; $('editor').hidden = true;
+  $('pTitle').textContent = name; $('pDesc').textContent = p.desc || '';
+  return Promise.all([rapi({ action: 'tree', name: name }), rapi({ action: 'log', name: name })]).then(function (r) {
+    TREE = r[0];
+    var paths = Object.keys(TREE.files).sort();
+    $('files').replaceChildren(...(paths.length ? paths.map(function (f) {
+      return h('div', { class: 'site-row' }, h('a', { class: 'mono', href: '#', text: f, onclick: function (e) { e.preventDefault(); openFile(f); } }), h('span', { class: 'mut', text: bytes(TREE.files[f].size) }));
+    }) : [h('p', { class: 'mut', text: 'No files yet. Add one, or upload some.' })]));
+    $('hist').replaceChildren(...(r[1].commits.length ? r[1].commits.map(function (c) {
+      return h('div', { class: 'site-row' }, h('span', { text: c.message }), h('span', { class: 'mut mono', text: c.id + ' · ' + c.files + ' files · ' + ago(c.time) }));
+    }) : [h('p', { text: 'No commits yet.' })]));
+    var pub = TREE.published || [];
+    $('libs').hidden = !pub.length;
+    if (pub.length) {
+      var v = pub[pub.length - 1], url = location.origin + '/lib/' + name + '/' + v + '/index.js';
+      $('libText').replaceChildren(h('p', { class: 'mut', text: 'Published versions: ' + pub.join(', ') + '. Import it from any page or the video editor:' }), h('div', { class: 'token' }, h('code', { text: "import * as lib from '" + url + "'" }),
+        h('button', { class: 'btn', type: 'button', text: 'Copy', onclick: function (e) { copy("import * as lib from '" + url + "'", e.target); } })));
+    }
+  }).catch(function (e) { $('files').replaceChildren(h('div', { class: 'notice', text: e.message })); });
 }
-$('tokBtn').onclick = function (e) { if (CURRENT) busy(e.target, 'Making token…', papi('POST', '/api/projects/' + CURRENT.name + '/token').then(function (t) { showSetup(CURRENT.name, t.token); toast('New token made. The old one stopped working.'); })); };
-$('delBtn').onclick = function () {
-  var name = CURRENT && CURRENT.name; if (!name) return;
-  if (prompt('Type ' + name + ' to delete it, all its deployments and files. This cannot be undone.') === name) papi('DELETE', '/api/projects/' + name).then(function () { toast('Deleted ' + name); location.hash = '#projects'; return loadProjects(); }).catch(function (e) { toast(e.message, true); });
+function openFile(path) {
+  rapi({ action: 'file', name: CURRENT, path: path }).then(function (d) {
+    var text = readText(d.b64);
+    if (text === null) { toast(path + ' is not a text file (' + bytes(TREE.files[path].size) + '). You can replace it by uploading, or delete it.', true); OPEN = { path: path, binary: true }; showEditor('', true); return; }
+    OPEN = { path: path }; showEditor(text, false);
+  }).catch(function (e) { toast(e.message, true); });
+}
+function showEditor(text, binary) {
+  $('editor').hidden = false; $('edName').textContent = OPEN.path; $('edText').value = text; $('edText').disabled = binary; $('edSave').disabled = binary; $('edAi').disabled = binary;
+  $('edDel').hidden = !TREE.files[OPEN.path]; $('edMsg').value = '';
+  $('editor').scrollIntoView({ block: 'nearest' });
+}
+$('addFile').onclick = function () {
+  var f = (prompt('File name, like index.js or src/util.js') || '').trim();
+  if (f) { OPEN = { path: f }; showEditor('', false); $('edText').focus(); }
 };
-$('logClose').onclick = function () { $('logDlg').close(); };
+$('edClose').onclick = function () { OPEN = null; $('editor').hidden = true; };
+$('edSave').onclick = function () {
+  if (!OPEN) return;
+  var c = {}; c[OPEN.path] = { text: $('edText').value };
+  commit($('edMsg').value.trim() || (TREE.files[OPEN.path] ? 'Edit ' : 'Add ') + OPEN.path, c, $('edSave'), function () { return showProject(CURRENT); });
+};
+$('edDel').onclick = function () {
+  if (!OPEN || !confirm('Delete ' + OPEN.path + '? It stays in the history.')) return;
+  var c = {}; c[OPEN.path] = null;
+  commit('Delete ' + OPEN.path, c, $('edDel'), function () { return showProject(CURRENT); });
+};
+$('edAi').onclick = function () {
+  var p = prompt('What should Deluxe AI change in ' + OPEN.path + '?'); if (!p) return;
+  busy($('edAi'), 'Thinking…', ask({ mode: 'chat', messages: [{ role: 'user', content: 'Rewrite this file as asked. Reply with ONLY the complete new file contents, no explanation, no markdown fences.\n\nFile ' + OPEN.path + ':\n' + $('edText').value + '\n\nChange: ' + p }] })
+    .then(function (d) { $('edText').value = String(d.reply).replace(/^\s*```[\w-]*\n/, '').replace(/\n```\s*$/, ''); toast('Review it, then commit.'); }));
+};
+$('upFiles').onchange = function () {
+  var files = [].slice.call(this.files), self = this, total = 0;
+  files.forEach(function (f) { total += f.size; });
+  if (total > 3 * 1024 * 1024) { toast('Upload up to 3 MB at a time.', true); self.value = ''; return; }
+  Promise.all(files.map(function (f) { return f.arrayBuffer().then(function (b) { return [f.name, { b64: bytesToB64(new Uint8Array(b)) }]; }); })).then(function (pairs) {
+    var c = {}; pairs.forEach(function (x) { c[x[0]] = x[1]; });
+    return commit('Upload ' + files.length + ' file' + (files.length === 1 ? '' : 's'), c, $('addFile'), function () { return showProject(CURRENT); });
+  }).catch(function (e) { toast(e.message, true); }).then(function () { self.value = ''; });
+};
+$('pubBtn').onclick = function (e) {
+  var pub = (TREE && TREE.published) || [], last = pub[pub.length - 1];
+  var next = last ? last.replace(/\d+$/, function (n) { return +n + 1; }) : '1.0.0';
+  var v = (prompt('Version to publish (published versions never change). The library is public: anyone with its address can read it.', next) || '').trim();
+  if (v) busy(e.target, 'Publishing…', rapi({ action: 'publish', name: CURRENT, version: v }).then(function (d) { toast('Published ' + d.name + '@' + d.version); return showProject(CURRENT); }));
+};
+$('delBtn').onclick = function () {
+  if (CURRENT && prompt('Type ' + CURRENT + ' to delete this repository and its history. Published libraries stay online.') === CURRENT)
+    rapi({ action: 'remove', name: CURRENT }).then(function () { toast('Deleted'); location.hash = '#projects'; return loadProjects(); }).catch(function (e) { toast(e.message, true); });
+};
 
 /* ---- Deluxe AI ---- */
 var CHAT = []; // [{role, content}], saved in the account as chat/main
