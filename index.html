@@ -148,6 +148,7 @@
     <a href="#video" data-tab="video">Editor</a>
     <a href="#art" data-tab="art">Max Art</a>
     <a href="#ai" data-tab="ai">Deluxe AI</a>
+    <a href="#agents" data-tab="agents">Agents</a>
     <a href="#share" data-tab="share">Quick share</a>
   </nav>
 </header>
@@ -259,6 +260,26 @@
     </div></div>
   </section>
 
+  <!-- onboard an agent -->
+  <section id="agents" data-view hidden>
+    <div class="bar"><div><h1>Onboard your agent</h1><p class="mut">Let an AI agent (Claude, Max, or any agent that speaks MCP) read and write your repositories and publish libraries for you.</p></div></div>
+    <div class="stack">
+      <div class="card"><div class="card-h"><h2>1. Make an access token</h2></div><div class="card-b stack" style="gap:12px">
+        <p class="mut">The token is how your agent proves it is you. It reaches only your repositories, and you can revoke it any time. It is shown once.</p>
+        <div class="row"><input id="tokName" placeholder="Name, like “Claude Code”" maxlength="40" style="flex:1;min-width:200px" aria-label="Token name"><button id="tokMake" class="btn primary" type="button">Make token</button></div>
+        <div id="tokNew" hidden></div>
+      </div></div>
+      <div class="card"><div class="card-h"><h2>2. Connect it</h2></div><div class="card-b stack" style="gap:14px">
+        <div><div class="mut">MCP address</div><div class="token"><code id="mcpAddr"></code><button class="btn" type="button" data-copy="mcpAddr">Copy</button></div></div>
+        <div><div class="mut">Claude Code</div><div class="token"><code id="cmdClaude"></code><button class="btn" type="button" data-copy="cmdClaude">Copy</button></div></div>
+        <div><div class="mut">Any MCP client (JSON)</div><div class="token"><code id="cmdJson" style="white-space:pre-wrap"></code><button class="btn" type="button" data-copy="cmdJson">Copy</button></div></div>
+        <div><div class="mut">Tell your agent</div><div class="token"><code id="cmdTell"></code><button class="btn" type="button" data-copy="cmdTell">Copy</button></div></div>
+        <p class="mut">The agent can: list and create repositories, list/read/write/delete text files (one commit at a time, up to 4 MB), read history, publish a library version, and import a public GitHub repository.</p>
+      </div></div>
+      <div class="card"><div class="card-h"><h2>Your tokens</h2></div><div id="tokList" class="card-b mut">No tokens yet.</div></div>
+    </div>
+  </section>
+
   <!-- quick share -->
   <section id="share" data-view hidden>
     <div class="bar"><div><h1>Quick share</h1><p class="mut">One HTML file, one link. The link carries the whole page, so anyone can open it.</p></div></div>
@@ -321,13 +342,14 @@ function busy(btn, label, work) { var old = btn.textContent; btn.disabled = true
 var SIGNED = false, PROJECTS = [], LIMIT = 20, MAX_PAGES = 20, SITE_COUNT = 0; // the server enforces the repository limit; the page limit is only enforced here
 function route() {
   var hash = (location.hash || '#projects').slice(1), parts = hash.split('/'), view = parts[0];
-  if (!['projects', 'project', 'video', 'art', 'ai', 'share'].includes(view)) view = 'projects';
+  if (!['projects', 'project', 'video', 'art', 'ai', 'agents', 'share'].includes(view)) view = 'projects';
   document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = !(SIGNED && s.id === view); });
   var tab = view === 'project' ? 'projects' : view;
   document.querySelectorAll('#tabs a').forEach(function (a) { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (SIGNED && view === 'project') showProject(decodeURIComponent(parts[1] || ''));
   if (SIGNED && view === 'video') { initVideo(); fillRepos(); }
   if (SIGNED && view === 'art') loadGallery();
+  if (SIGNED && view === 'agents') loadTokens();
   $('maxFab').hidden = !SIGNED;
 }
 addEventListener('hashchange', route);
@@ -580,6 +602,35 @@ $('vSave').onclick = function () {
 };
 $('vLoad').onclick = function () {
   busy($('vLoad'), 'Opening…', rapi({ action: 'file', name: $('vRepo').value, path: $('vPath').value.trim() }).then(function (d) { var t = readText(d.b64); if (t === null) throw new Error('That is not a text file.'); $('vcode').value = t; vrun(); }));
+};
+
+
+/* ---- onboard an agent: access tokens and the MCP address (api/mcp.js) ---- */
+var TOKEN = 'YOUR_TOKEN';
+function drawConnect() {
+  var addr = location.origin + '/api/mcp';
+  $('mcpAddr').textContent = addr;
+  $('cmdClaude').textContent = 'claude mcp add --transport http deluxe-workspace ' + addr + ' --header "Authorization: Bearer ' + TOKEN + '"';
+  $('cmdJson').textContent = JSON.stringify({ mcpServers: { 'deluxe-workspace': { type: 'http', url: addr, headers: { Authorization: 'Bearer ' + TOKEN } } } }, null, 2);
+  $('cmdTell').textContent = 'You have an MCP server called deluxe-workspace. Use it to read and write my code repositories: list_repos, list_files, read_file, write_files (commit text files), history, publish_library. Read a repository before changing it, and write clear commit messages.';
+}
+document.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copy($(b.dataset.copy).textContent, b); }; });
+function loadTokens() {
+  drawConnect();
+  return rapi({ action: 'tokens' }).then(function (d) {
+    $('tokList').replaceChildren(...(d.tokens.length ? d.tokens.map(function (t) {
+      return h('div', { class: 'site-row' }, h('span', {}, h('b', { text: t.name }), h('span', { class: 'mut mono', text: '  dwk_…' + t.id + ' · made ' + ago(t.created) })),
+        h('button', { class: 'btn ghost-danger', type: 'button', text: 'Revoke', onclick: function (e) { if (confirm('Revoke ' + t.name + '? The agent stops working at once.')) busy(e.target, 'Revoking…', rapi({ action: 'token_revoke', id: t.id }).then(loadTokens)); } }));
+    }) : ['No tokens yet.']));
+  }).catch(function (e) { $('tokList').textContent = e.message; });
+}
+$('tokMake').onclick = function () {
+  busy($('tokMake'), 'Making…', rapi({ action: 'token_create', name: $('tokName').value }).then(function (d) {
+    TOKEN = d.token; $('tokName').value = ''; drawConnect();
+    $('tokNew').hidden = false;
+    $('tokNew').replaceChildren(h('div', { class: 'notice' }, h('b', { text: 'Copy this token now. It is not shown again.' }), h('div', { class: 'token' }, h('code', { text: d.token }), h('button', { class: 'btn', type: 'button', text: 'Copy token', onclick: function (e) { copy(d.token, e.target); } }))));
+    return loadTokens();
+  }));
 };
 
 /* ---- Deluxe AI ---- */

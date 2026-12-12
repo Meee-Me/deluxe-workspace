@@ -1,1 +1,1 @@
-{ "name": "deluxe-workspace", "private": true, "dependencies": { "@vercel/blob": "^2.9.0" }, "scripts": { "test": "node tests/codec.test.mjs && node tests/repo.test.mjs && node tests/repo-api.test.mjs && node tests/ai.test.mjs" } }
+{ "name": "deluxe-workspace", "private": true, "dependencies": { "@vercel/blob": "^2.9.0" }, "scripts": { "test": "node tests/codec.test.mjs && node tests/repo.test.mjs && node tests/repo-api.test.mjs && node tests/mcp.test.mjs && node tests/ai.test.mjs" } }

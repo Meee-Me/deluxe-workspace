@@ -1,39 +1,13 @@
 // The code home's API: one POST endpoint, { action, ... }, signed-in Deluxe accounts only (the key is checked with Deluxe Main).
 // Files travel as { text } or { b64 }; a commit may carry up to 4 MB (Vercel's request limit).
 // Import brings in a PUBLIC GitHub repository (files up to 1 MB each); there is no push back to GitHub.
-import { Repos, MAX_FILES, MAX_BYTES, PATH } from './_repo.js';
+import { Repos } from './_repo.js';
+import { importGithub } from './_github.js';
+import { createToken, listTokens, revokeToken } from './_tokens.js';
 import { blobStore } from './_blob.js';
 
 const MAIN = 'https://deluxemain.com';
-const GH = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/tree\/([\w./-]+))?\/?$/;
-const seg = (p) => p.split('/').map(encodeURIComponent).join('/');
 const buf = (f) => (f === null ? null : typeof f.b64 === 'string' ? Buffer.from(f.b64, 'base64') : Buffer.from(String(f.text ?? '')));
-
-async function importGithub(url) {
-  const m = GH.exec(String(url || '').trim());
-  if (!m) throw Object.assign(new Error('Paste a GitHub address like https://github.com/owner/repo'), { status: 400 });
-  const [, owner, repo] = m;
-  const api = (p) => fetch(`https://api.github.com/repos/${owner}/${repo}${p}`, { headers: { 'User-Agent': 'deluxe-workspace', Accept: 'application/vnd.github+json' } });
-  const info = await api('');
-  if (!info.ok) throw Object.assign(new Error('Could not find that public repository.'), { status: 404 });
-  const branch = m[3] || (await info.json()).default_branch;
-  const tr = await api(`/git/trees/${encodeURIComponent(branch)}?recursive=1`);
-  if (!tr.ok) throw Object.assign(new Error('Could not read that branch.'), { status: 404 });
-  const all = ((await tr.json()).tree || []).filter((t) => t.type === 'blob' && t.size <= 1024 * 1024 && PATH.test(t.path) && t.path.length <= 200);
-  const pick = [];
-  let bytes = 0;
-  for (const t of all) { if (pick.length >= MAX_FILES || bytes + t.size > MAX_BYTES) break; pick.push(t); bytes += t.size; }
-  const changes = {}, skipped = all.length - pick.length;
-  for (let i = 0; i < pick.length; i += 8) {
-    await Promise.all(pick.slice(i, i + 8).map(async (t) => {
-      const r = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(branch)}/${seg(t.path)}`).catch(() => null);
-      if (r && r.ok) changes[t.path] = Buffer.from(await r.arrayBuffer());
-    }));
-  }
-  const slug = repo.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 39);
-  return { name: slug.length < 2 ? 'gh-' + (slug || 'repo') : slug, changes, skipped, from: `${owner}/${repo}@${branch}` };
-}
-
 export function makeHandler(store) {
   return async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -66,6 +40,9 @@ export function makeHandler(store) {
           const c = await r.commit(name, `Import ${g.from}`, g.changes);
           return res.status(201).json({ name, ...c, skipped: g.skipped });
         }
+        case 'tokens': return res.json({ tokens: await listTokens(store, r.uid) });
+        case 'token_create': return res.status(201).json(await createToken(store, r.uid, String(b.name || '')));
+        case 'token_revoke': await revokeToken(store, r.uid, String(b.id)); return res.json({ ok: true });
         default: return res.status(400).json({ error: 'Unknown action.' });
       }
     } catch (e) {

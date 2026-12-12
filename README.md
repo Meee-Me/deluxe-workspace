@@ -6,6 +6,7 @@ Sign in with Deluxe Main. Tabs:
 - **Editor**: a video made with code. Write a scene (`export default function draw(ctx, t, w, h)`) or have Max write it, preview and scrub it, export `.webm`, save scenes into a repository. Scenes run in a sandboxed iframe (no access to your account) and can `import` your published libraries.
 - **Max Art**: Max draws a picture as an SVG; save it into your `max-art` repository or download it.
 - **Deluxe AI**: chat, rewrite a file in a repository, make a page, make an image, and **Make an AI** (a name plus instructions, saved in your account, runs on Max). **Ask Max** is a small chat on every tab. Default **Max AI** (`AI_KEY`, `AI_URL`); **Claude** is an option (`CLAUDE_KEY`); both can use an MCP server.
+- **Agents**: make an access token (`dwk_…`, only its SHA-256 is stored, revocable, up to 10) and connect any MCP agent to `https://<this site>/api/mcp` (Streamable HTTP, stateless). Tools: `list_repos`, `create_repo`, `list_files`, `read_file`, `write_files`, `history`, `publish_library`, `import_github`. Text files only.
 - **Quick share**: one HTML file, one link (the link carries the page).
 
 ## Set it up (Vercel only, no other server)
