@@ -32,6 +32,9 @@ async function deploy(token, branch, site) {
 // projects: sign-in required, names validated, unique
 assert.equal((await api('GET', '/api/projects')).status, 401);
 assert.equal((await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'a--b' } })).status, 400);
+for (const n of ['www', 'mail', 'workspace', 'api']) assert.equal((await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: n } })).status, 409, n + ' is reserved');
+// the visitor's hostname may arrive in X-Site-Host (from the Vercel proxy)
+assert.equal((await core.handle(new Request('https://worker.example/x', { headers: { 'x-site-host': 'nothing.sites.test' } }))).status, 404);
 const made = await (await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'shop' } })).json();
 assert.match(made.token, /^dpl_[0-9a-f]{64}$/);
 assert.equal((await api('POST', '/api/projects', { auth: 'Bearer bob', body: { name: 'shop' } })).status, 409);
@@ -87,19 +90,19 @@ assert.equal(R2.size, 0, 'deleting a project deletes its files');
 assert.equal(slug('Feature/Add_Login!!'), 'feature-add-login');
 
 // _redirects: redirects always apply, rewrites (200) only when no file matches; SPA fallback; splats
-const spa = await (await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'app' } })).json();
+const spa = await (await api('POST', '/api/projects', { auth: 'Bearer alice', body: { name: 'spaapp' } })).json();
 await deploy(spa.token, 'main', { 'index.html': 'APP', 'old.html': 'OLD', '_redirects': '# comment\n/old /new 301\n/blog/* /posts/:splat 302\n/go https://example.com/x 307\n/*  /index.html  200\n/bad nope 301\n' });
-const redirected = await call('GET', 'app.sites.test', '/old');
+const redirected = await call('GET', 'spaapp.sites.test', '/old');
 assert.equal(redirected.status, 301); assert.equal(redirected.headers.get('location'), '/new');
-assert.equal((await call('GET', 'app.sites.test', '/blog/a/b')).headers.get('location'), '/posts/a/b');
-assert.equal((await call('GET', 'app.sites.test', '/go')).headers.get('location'), 'https://example.com/x');
-assert.deepEqual((await get('app.sites.test', '/any/deep/route')).slice(0, 2), [200, 'APP'], 'SPA fallback');
-assert.equal((await get('app.sites.test', '/old.html'))[1], 'OLD', 'a real file beats a rewrite');
-assert.equal((await call('POST', 'app.sites.test', '/', { body: 'x' })).status, 405);
-assert.equal((await call('HEAD', 'app.sites.test', '/')).status, 200);
+assert.equal((await call('GET', 'spaapp.sites.test', '/blog/a/b')).headers.get('location'), '/posts/a/b');
+assert.equal((await call('GET', 'spaapp.sites.test', '/go')).headers.get('location'), 'https://example.com/x');
+assert.deepEqual((await get('spaapp.sites.test', '/any/deep/route')).slice(0, 2), [200, 'APP'], 'SPA fallback');
+assert.equal((await get('spaapp.sites.test', '/old.html'))[1], 'OLD', 'a real file beats a rewrite');
+assert.equal((await call('POST', 'spaapp.sites.test', '/', { body: 'x' })).status, 405);
+assert.equal((await call('HEAD', 'spaapp.sites.test', '/')).status, 200);
 // build log
-const logs = await (await api('GET', '/api/projects/app/deployments', { auth: 'Bearer alice' })).json();
-const lg = await (await api('GET', `/api/projects/app/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer alice' })).json();
+const logs = await (await api('GET', '/api/projects/spaapp/deployments', { auth: 'Bearer alice' })).json();
+const lg = await (await api('GET', `/api/projects/spaapp/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer alice' })).json();
 assert.equal(lg.log, 'ok');
-assert.equal((await api('GET', `/api/projects/app/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer bob' })).status, 404, 'logs are private to the owner');
+assert.equal((await api('GET', `/api/projects/spaapp/deployments/${logs.deployments[0].id}/log`, { auth: 'Bearer bob' })).status, 404, 'logs are private to the owner');
 console.log('platform ok');

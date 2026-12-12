@@ -17,6 +17,16 @@
     {
       "source": "/platform/api/:path*",
       "destination": "https://deluxe-workspace.deluxelordd.workers.dev/api/:path*"
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "(?<site>[a-z0-9-]+)\\.deluxemain\\.com"
+        }
+      ],
+      "destination": "/api/site?p=/:path*"
     }
   ]
 }

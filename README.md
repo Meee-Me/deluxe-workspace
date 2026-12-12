@@ -18,9 +18,13 @@ git push -> GitHub Actions builds (GitHub's isolated runner) -> deploy.mjs uploa
 
 ## Deploy it
 
-1. Hosting Worker: `npx wrangler r2 bucket create deluxe-workspace-files`, set `ROOT_DOMAIN` in `wrangler.jsonc` (a domain of its own, with a wildcard DNS record and a Workers route `*.<domain>/*`), `npx wrangler deploy`.
-2. Dashboard: import this repo on Vercel (no build). Put the Worker's address in `vercel.json` (rewrite) and `WORKER` in `index.html`. Set `AI_KEY` (a Max key) for the AI, and `CLAUDE_KEY` to offer Claude.
+Sites are served at `<project>.deluxemain.com` through Vercel: the domain's DNS and wildcard certificate are on Vercel, the files are on a Cloudflare Worker.
+
+1. Hosting Worker (Cloudflare): `npx wrangler login`, `npx wrangler r2 bucket create deluxe-workspace-files`, `npx wrangler deploy`. `ROOT_DOMAIN` in `wrangler.jsonc` is `deluxemain.com`. No domain or route is needed on Cloudflare: the Worker's `workers.dev` address is enough.
+2. Dashboard and site proxy (Vercel): import this repo (no build). Add the domains `deluxe-workspace.vercel.app` and `*.deluxemain.com` to the project (Settings, Domains). Put the Worker's address in `vercel.json` (the `/platform/api` rewrite), in `WORKER` in `index.html`, and, if it differs from the default, in the `HOSTING_URL` env var. Set `AI_KEY` (a Max key), and `CLAUDE_KEY` to offer Claude.
 3. The Vercel address must be in Deluxe Main's `worker/apps.js` (`workspace`).
+
+If the sites' domain changes, change it in `wrangler.jsonc` (`ROOT_DOMAIN`), `vercel.json` (the host rule) and the `ROOT_DOMAIN` env var of the Vercel project.
 
 ## Compared with Vercel
 

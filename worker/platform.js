@@ -12,6 +12,9 @@ const MAX_PROJECTS = 20;
 const VERIFY_MS = 60 * 1000;
 const NAME = /^[a-z0-9](?:[a-z0-9]|-(?!-)){0,28}[a-z0-9]$/; // 2-30 chars, no "--" (that is the separator for derived hostnames)
 const HASH = /^[0-9a-f]{64}$/;
+// Names that are, or may become, real addresses on the domain (the dashboard, mail, the other Deluxe sites).
+const RESERVED = new Set(['www', 'api', 'app', 'admin', 'mail', 'email', 'smtp', 'imap', 'pop', 'ftp', 'ns', 'ns1', 'ns2', 'main', 'workspace', 'drive', 'docs', 'meet', 'search',
+  'convert', 'translate', 'transfer', 'dashboard', 'status', 'login', 'auth', 'account', 'accounts', 'cdn', 'assets', 'static', 'support', 'help', 'deluxe']);
 const enc = new TextEncoder();
 
 const TYPES = {
@@ -87,7 +90,8 @@ export class PlatformCore {
 
   async handle(request) {
     const url = new URL(request.url);
-    const host = url.hostname.toLowerCase();
+    // api/site.js (Vercel) sends the visitor's real hostname here. Anyone can send it too, which only shows them a public site.
+    const host = (request.headers.get('x-site-host') || url.hostname).toLowerCase();
     if (this.root && host.endsWith('.' + this.root)) return this.serve(host.slice(0, -this.root.length - 1), url.pathname, request);
     try {
       return await this.api(request, url);
@@ -163,7 +167,7 @@ export class PlatformCore {
   async createProject(owner, body) {
     const name = String((body && body.name) || '').toLowerCase();
     if (!NAME.test(name)) return fail(400, 'Name: 2-30 letters, digits and single hyphens.');
-    if (this.one(`SELECT 1 AS x FROM project WHERE name = ?`, name)) return fail(409, 'That name is taken.');
+    if (RESERVED.has(name) || this.one(`SELECT 1 AS x FROM project WHERE name = ?`, name)) return fail(409, 'That name is taken.');
     if (this.one(`SELECT COUNT(*) AS n FROM project WHERE owner = ?`, owner.id).n >= MAX_PROJECTS) return fail(429, `Up to ${MAX_PROJECTS} projects.`);
     const id = randomHex(8);
     const branch = /^[\w./-]{1,100}$/.test(body.branch || '') ? body.branch : 'main';
